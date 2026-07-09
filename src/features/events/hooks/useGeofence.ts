@@ -7,7 +7,7 @@ interface GeofenceOptions {
   onEnter: () => void
 }
 
-// One-shot geofence — fires onEnter once when the position enters the radius,
+// One-shot geofence - fires onEnter once when the position enters the radius,
 // then deactivates itself so it doesn't re-fire on subsequent GPS updates
 export const useGeofence = ({ center, radiusMeters, onEnter }: GeofenceOptions) => {
   const firedRef = useRef(false)

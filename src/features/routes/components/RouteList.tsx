@@ -48,7 +48,7 @@ const RouteThumbnail = ({ waypoints }: { waypoints: Array<{ coordinates: [number
   )
 }
 
-export const RouteList = () => {
+export const RouteList = ({ query = '' }: { query?: string }) => {
   const navigate = useNavigate()
   const { routes, isLoadingRoutes, setRoutes, setLoadingRoutes } = useRouteStore()
   const { useMetric } = useUnits()
@@ -60,6 +60,10 @@ export const RouteList = () => {
       .catch(() => {})
       .finally(() => setLoadingRoutes(false))
   }, [])
+
+  const filtered = query.trim()
+    ? routes.filter((r) => r.name.toLowerCase().includes(query.toLowerCase()))
+    : routes
 
   if (isLoadingRoutes) {
     return (
@@ -80,13 +84,23 @@ export const RouteList = () => {
     )
   }
 
+  if (filtered.length === 0) {
+    return (
+      <div style={centerStyle}>
+        <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary }}>
+          No routes matching "{query}"
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', padding: `0 ${screenPad}px` }}>
-      {routes.map((route, i) => (
+      {filtered.map((route, i) => (
         <RouteRow
           key={route.id}
           route={route}
-          isLast={i === routes.length - 1}
+          isLast={i === filtered.length - 1}
           useMetric={useMetric}
           onClick={() => navigate(`/routes/${route.id}`)}
         />

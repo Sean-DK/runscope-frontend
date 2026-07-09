@@ -4,10 +4,9 @@ import { C, F } from '../../../shared/ds'
 interface EventCodeDisplayProps {
   eventCode: string
   eventId: string
-  spectatorCount?: number
 }
 
-export const EventCodeDisplay = ({ eventCode, eventId, spectatorCount = 0 }: EventCodeDisplayProps) => {
+export const EventCodeDisplay = ({ eventCode, eventId }: EventCodeDisplayProps) => {
   const [copied, setCopied] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -46,9 +45,6 @@ export const EventCodeDisplay = ({ eventCode, eventId, spectatorCount = 0 }: Eve
       <div style={{ fontFamily: F.mono, fontSize: 40, fontWeight: 700, letterSpacing: '.22em', color: C.volt, margin: '4px 0' }}>
         {eventCode}
       </div>
-      <p style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary, margin: 0 }}>
-        {spectatorCount} {spectatorCount === 1 ? 'spectator' : 'spectators'} watching
-      </p>
 
       <button
         onClick={handleCopy}

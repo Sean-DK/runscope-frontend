@@ -10,7 +10,7 @@ const STATUS_CONFIG: Record<ConnectionStatus, { label: string; color: string; bg
 export const ConnectionStatusBar = ({ status }: { status: ConnectionStatus }) => {
   const config = STATUS_CONFIG[status]
 
-  // Don't show the bar when connected and live — keep the UI clean
+  // Don't show the bar when connected and live - keep the UI clean
   if (status === 'Connected') return null
 
   return (
@@ -19,7 +19,7 @@ export const ConnectionStatusBar = ({ status }: { status: ConnectionStatus }) =>
       top: 0,
       left: 0,
       right: 0,
-      zIndex: 10,
+      zIndex: 20,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',

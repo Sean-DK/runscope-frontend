@@ -25,7 +25,7 @@ const fmtPace = (spm: number): string => {
 }
 
 const fmtElev = (meters: number | null): string => {
-  if (meters === null) return '—'
+  if (meters === null) return '--'
   return `${Math.round(meters)}m`
 }
 
@@ -42,7 +42,7 @@ export const PastEventDetail = ({ event }: Props) => {
   const duration   = event.startedAt && event.finishedAt ? fmtDuration(event.startedAt, event.finishedAt) : null
   const avgPace    = event.lastLocation?.averagePaceSecondsPerMile ?? null
   const distCovered = event.lastLocation?.distanceFromStart ?? null
-  const distKm     = event.route.totalDistance ? `${(event.route.totalDistance / 1000).toFixed(1)} km` : '—'
+  const distKm     = event.route.totalDistance ? `${(event.route.totalDistance / 1000).toFixed(1)} km` : '--'
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', backgroundColor: C.base }}>
@@ -81,7 +81,7 @@ export const PastEventDetail = ({ event }: Props) => {
       {isCancelled && (
         <div style={{ margin: `12px ${screenPad}px 0`, padding: '12px 16px', background: 'rgba(255,82,71,.1)', border: `1px solid rgba(255,82,71,.25)`, borderRadius: 12 }}>
           <p style={{ fontFamily: F.ui, fontSize: 13, color: C.red, margin: 0 }}>
-            Cancelled{cancelLabel ? ` — ${cancelLabel}` : ''}
+            Cancelled{cancelLabel ? ` - ${cancelLabel}` : ''}
           </p>
         </div>
       )}
@@ -100,9 +100,9 @@ export const PastEventDetail = ({ event }: Props) => {
 
       {/* 3-cell stat strip */}
       <div style={{ display: 'flex', margin: `12px ${screenPad}px 0`, background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16, overflow: 'hidden' }}>
-        <StatCell label="Distance" value={distCovered ? `${(distCovered / 1000).toFixed(1)} km` : '—'} />
+        <StatCell label="Distance" value={distCovered ? `${(distCovered / 1000).toFixed(1)} km` : '--'} />
         <div style={{ width: 1, background: C.hairline }} />
-        <StatCell label="Avg pace" value={avgPace !== null ? fmtPace(avgPace) : '—'} />
+        <StatCell label="Avg pace" value={avgPace !== null ? fmtPace(avgPace) : '--'} />
         <div style={{ width: 1, background: C.hairline }} />
         <StatCell label="Gain" value={fmtElev(event.route.elevationGainMeters)} />
       </div>
@@ -138,7 +138,7 @@ const StatCell = ({ label, value }: { label: string; value: string }) => (
     <span style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary }}>
       {label}
     </span>
-    <span style={{ fontFamily: F.display, fontSize: 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: value === '—' ? C.textTertiary : C.textPrimary }}>
+    <span style={{ fontFamily: F.display, fontSize: 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: value === '--' ? C.textTertiary : C.textPrimary }}>
       {value}
     </span>
   </div>

@@ -5,40 +5,21 @@ import { useGeofence } from './useGeofence'
 import { useOfflineBuffer } from './useOfflineBuffer'
 import { eventsApi } from '../api'
 import { CancelReason, EventLocation } from '../types'
-import { Route } from '../../routes/types'
-
-const calculateDistanceAlongRoute = (
-  position: [number, number],
-  route: Route
-): number => {
-  const start = route.waypoints[0]?.coordinates
-  if (!start) return 0
-  const R = 6371000
-  const toRad = (d: number) => (d * Math.PI) / 180
-  const dLat = toRad(position[1] - start[1])
-  const dLng = toRad(position[0] - start[0])
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(start[1])) *
-    Math.cos(toRad(position[1])) *
-    Math.sin(dLng / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
+import { getOrderedRouteCoordinates, projectDistanceAlongRoute } from '../../routes/utils/routeGeometry'
 
 const MILE_IN_METERS = 1609.344
-const FINISH_DISTANCE_THRESHOLD = 0.98 // must cover 98% of route distance before finish can trigger
+const FINISH_DISTANCE_THRESHOLD = 0.98
 
 interface PaceTracker {
-  timestamp: number
+  timestamp:         number
   distanceFromStart: number
 }
 
 export const useEventHost = () => {
   const store = useEventStore()
-  const paceHistoryRef = useRef<PaceTracker[]>([])
-  // Track the furthest distance covered so far — used to gate the finish geofence
-  const maxDistanceRef = useRef<number>(0)
-  const offlineBuffer = useOfflineBuffer(store.activeEvent?.id ?? '')
+  const paceHistoryRef  = useRef<PaceTracker[]>([])
+  const maxDistanceRef  = useRef<number>(0)
+  const offlineBuffer   = useOfflineBuffer(store.activeEvent?.id ?? '')
 
   useEffect(() => {
     const handleOnline = () => offlineBuffer.flushBuffer()
@@ -46,29 +27,33 @@ export const useEventHost = () => {
     return () => window.removeEventListener('online', handleOnline)
   }, [offlineBuffer])
 
-  const startLineCoords = store.activeEvent?.route.waypoints[0]?.coordinates
+  const startLineCoords  = store.activeEvent?.route.waypoints[0]?.coordinates
   const finishLineCoords = store.activeEvent?.route.waypoints[
     (store.activeEvent?.route.waypoints.length ?? 1) - 1
   ]?.coordinates
 
+  const resetDistanceTracking = () => {
+    maxDistanceRef.current  = 0
+    paceHistoryRef.current  = []
+  }
+
   const startGeofence = useGeofence({
-    center: startLineCoords ?? [0, 0],
-    radiusMeters: 20,
+    center:       startLineCoords ?? [0, 0],
+    radiusMeters: 10,
     onEnter: useCallback(() => {
       if (!store.activeEvent || store.hasTriggeredStartLine) return
       const timestamp = new Date().toISOString()
       store.setStartedAt(timestamp)
       store.setHasTriggeredStartLine(true)
-      paceHistoryRef.current = []
-      maxDistanceRef.current = 0
+      resetDistanceTracking()
       if ('vibrate' in navigator) navigator.vibrate([200, 100, 200])
       eventsApi.updateStatus(store.activeEvent.id, 'Active', { startedAt: timestamp })
     }, [store]),
   })
 
   const finishGeofence = useGeofence({
-    center: finishLineCoords ?? [0, 0],
-    radiusMeters: 20,
+    center:       finishLineCoords ?? [0, 0],
+    radiusMeters: 10,
     onEnter: useCallback(() => {
       if (!store.activeEvent || store.hasTriggeredFinishLine) return
       if (store.activeEvent.status !== 'Active') return
@@ -95,9 +80,18 @@ export const useEventHost = () => {
     startGeofence.check(position)
 
     const now = Date.now()
-    const distanceFromStart = calculateDistanceAlongRoute(position, activeEvent.route)
 
-    // Track the furthest distance reached so far for the finish gate check
+    // Project GPS position onto the route path to get distance from start.
+    // This is more accurate than accumulating GPS deltas since it's based
+    // on the route geometry rather than GPS drift.
+    const routeCoords       = getOrderedRouteCoordinates(activeEvent.route)
+    const projectedDistance = routeCoords.length > 1
+      ? projectDistanceAlongRoute(position, routeCoords, maxDistanceRef.current, 1000)
+      : 0
+
+    const distanceFromStart = Math.max(projectedDistance, maxDistanceRef.current)
+    
+    // Track furthest distance for finish gate
     if (distanceFromStart > maxDistanceRef.current) {
       maxDistanceRef.current = distanceFromStart
     }
@@ -106,21 +100,17 @@ export const useEventHost = () => {
 
     paceHistoryRef.current.push({ timestamp: now, distanceFromStart })
 
-    const windowStart = paceHistoryRef.current.find(
+    // Trim pace history to rolling 1-mile window
+    paceHistoryRef.current = paceHistoryRef.current.filter(
       (p) => distanceFromStart - p.distanceFromStart <= MILE_IN_METERS
     )
-    if (windowStart) {
-      paceHistoryRef.current = paceHistoryRef.current.filter(
-        (p) => distanceFromStart - p.distanceFromStart <= MILE_IN_METERS
-      )
-    }
 
     let currentPaceSecondsPerMile: number | null = null
     const oldest = paceHistoryRef.current[0]
     const newest = paceHistoryRef.current[paceHistoryRef.current.length - 1]
     if (oldest && newest && oldest !== newest) {
       const windowDistance = newest.distanceFromStart - oldest.distanceFromStart
-      const windowTime = (newest.timestamp - oldest.timestamp) / 1000
+      const windowTime     = (newest.timestamp - oldest.timestamp) / 1000
       if (windowDistance > 0) {
         currentPaceSecondsPerMile = (windowTime / windowDistance) * MILE_IN_METERS
       }
@@ -128,14 +118,13 @@ export const useEventHost = () => {
 
     let averagePaceSecondsPerMile: number | null = null
     if (activeEvent.startedAt && distanceFromStart > 0) {
-      const elapsedSeconds =
-        (now - new Date(activeEvent.startedAt).getTime()) / 1000
+      const elapsedSeconds = (now - new Date(activeEvent.startedAt).getTime()) / 1000
       averagePaceSecondsPerMile = (elapsedSeconds / distanceFromStart) * MILE_IN_METERS
     }
 
     const location: EventLocation = {
-      coordinates: position,
-      timestamp: new Date(now).toISOString(),
+      coordinates:               position,
+      timestamp:                 new Date(now).toISOString(),
       distanceFromStart,
       currentPaceSecondsPerMile,
       averagePaceSecondsPerMile,
@@ -172,9 +161,7 @@ export const useEventHost = () => {
       if (event.startedAt) store.setHasTriggeredStartLine(true)
       if (event.finishedAt) store.setHasTriggeredFinishLine(true)
 
-      // Reset distance tracking on rehydration — the racer's actual
-      // progress will be recalculated from subsequent GPS updates
-      maxDistanceRef.current = 0
+      resetDistanceTracking()
 
       if (event.status === 'Pending' || event.status === 'Active') {
         locationService.start(handlePosition)
@@ -192,7 +179,7 @@ export const useEventHost = () => {
     try {
       const event = await eventsApi.create(routeId, targetTimeSeconds, prTimeSeconds)
       store.setActiveEvent(event)
-      maxDistanceRef.current = 0
+      resetDistanceTracking()
       locationService.start(handlePosition)
     } catch {
       store.setError('Failed to start event. Please try again.')
@@ -235,13 +222,13 @@ export const useEventHost = () => {
   }, [store])
 
   return {
-    activeEvent: store.activeEvent,
-    isStarting: store.isStarting,
-    isEnding: store.isEnding,
-    error: store.error,
-    hasTriggeredStartLine: store.hasTriggeredStartLine,
+    activeEvent:            store.activeEvent,
+    isStarting:             store.isStarting,
+    isEnding:               store.isEnding,
+    error:                  store.error,
+    hasTriggeredStartLine:  store.hasTriggeredStartLine,
     hasTriggeredFinishLine: store.hasTriggeredFinishLine,
-    elapsedSeconds: store.elapsedSeconds,
+    elapsedSeconds:         store.elapsedSeconds,
     rehydrateActiveEvent,
     startEvent,
     endEvent,

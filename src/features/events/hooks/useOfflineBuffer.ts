@@ -78,7 +78,7 @@ export const useOfflineBuffer = (eventId: string) => {
         await eventsApi.pushLocation(eventId, item.location)
         await dbDelete(item.id)
       } catch {
-        // Stop flushing on first failure — will retry next time
+        // Stop flushing on first failure - will retry next time
         break
       }
     }

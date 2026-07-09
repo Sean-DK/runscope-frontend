@@ -7,6 +7,7 @@ const emptyStats = (): SpectatorStats => ({
   averagePaceSecondsPerMile: null,
   elapsedSeconds: null,
   distanceRemainingMeters: null,
+  distanceFromStart: null,
   estimatedFinishSeconds: null,
   estimatedFinishTimestamp: null,
 })
@@ -17,12 +18,14 @@ interface SpectatorStoreState {
   stats: SpectatorStats
   connectionStatus: ConnectionStatus
   mapMode: MapMode
+  drawerOpen: boolean
   error: string | null
 
   // Actions
   setEvent: (event: RaceEvent) => void
   setConnectionStatus: (status: ConnectionStatus) => void
   setMapMode: (mode: MapMode) => void
+  setDrawerOpen: (open: boolean) => void
   setError: (error: string | null) => void
   applyLocationUpdate: (location: EventLocation) => void
   clearSpectator: () => void
@@ -34,11 +37,13 @@ export const useSpectatorStore = create<SpectatorStoreState>((set, get) => ({
   stats: emptyStats(),
   connectionStatus: 'Connecting',
   mapMode: 'follow',
+  drawerOpen: false,
   error: null,
 
   setEvent: (event) => set({ event }),
   setConnectionStatus: (status) => set({ connectionStatus: status }),
   setMapMode: (mode) => set({ mapMode: mode }),
+  setDrawerOpen: (open: boolean) => set({ drawerOpen: open }),
   setError: (error) => set({ error }),
 
   applyLocationUpdate: (location) => {
@@ -51,7 +56,7 @@ export const useSpectatorStore = create<SpectatorStoreState>((set, get) => ({
       totalDistance - location.distanceFromStart
     )
 
-    // Estimated finish — only meaningful if we have average pace
+    // Estimated finish - only meaningful if we have average pace
     let estimatedFinishSeconds: number | null = null
     let estimatedFinishTimestamp: string | null = null
     if (location.averagePaceSecondsPerMile !== null && distanceRemainingMeters > 0) {
@@ -79,6 +84,7 @@ export const useSpectatorStore = create<SpectatorStoreState>((set, get) => ({
         averagePaceSecondsPerMile: location.averagePaceSecondsPerMile,
         elapsedSeconds,
         distanceRemainingMeters,
+        distanceFromStart: location.distanceFromStart,
         estimatedFinishSeconds,
         estimatedFinishTimestamp,
       },

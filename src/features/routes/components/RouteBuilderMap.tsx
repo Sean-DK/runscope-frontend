@@ -38,7 +38,7 @@ export const RouteBuilderMap = () => {
       return
     }
 
-    // New route — fly to user's current location
+    // New route - fly to user's current location
     navigator.geolocation.getCurrentPosition((pos) => {
       mapRef.current?.flyTo({
         center: [pos.coords.longitude, pos.coords.latitude],

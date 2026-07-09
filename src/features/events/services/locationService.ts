@@ -3,6 +3,17 @@ import { haversineDistance } from '../hooks/useGeolocation'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation"
 
+/*const debugLog = (message: string) => {
+  // Fire and forget — don't await, don't block location processing
+  fetch(`${import.meta.env.VITE_API_BASE_URL}/api/debug/log`, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify({ message }),
+  })
+  .then((res) => console.log('debugLog response:', res.status))
+  .catch((err) => console.error('debugLog failed:', err))
+}*/
+
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>("BackgroundGeolocation");
 
 type PositionHandler = (coords: GeolocationCoordinates) => void
@@ -27,8 +38,7 @@ export const locationService = {
       lastPosition = null
 
       if (Capacitor.isNativePlatform()) {
-        const notifPermission = await LocalNotifications.requestPermissions()
-        console.log('Notification permission:', notifPermission.display)
+        await LocalNotifications.requestPermissions()
 
         watchId = await BackgroundGeolocation.addWatcher(
           {
@@ -39,12 +49,36 @@ export const locationService = {
             distanceFilter:      MIN_DISTANCE_METERS,
           },
           (location, error) => {
+            /*debugLog(`RAW location: ${JSON.stringify({
+              lat:      location?.latitude,
+              lng:      location?.longitude,
+              time:     location?.time,
+              timeAge:  location?.time ? (Date.now() - location.time) / 1000 : 'null',
+              accuracy: location?.accuracy,
+              source:   "native",
+            })}`)*/
+
             if (error) {
               console.error('BackgroundGeolocation error:', error)
               errorHandler?.(error)
               return
             }
             if (!location) return
+
+            // Filter stale locations — ignore if older than 10 seconds
+            if (location.time !== null) {
+              const ageSeconds = (Date.now() - new Date(location.time).getTime()) / 1000
+              if (ageSeconds > 10) {
+                console.log('Ignoring stale location, age:', ageSeconds.toFixed(1), 's')
+                return
+              }
+            }
+
+            // Filter inaccurate locations — ignore if accuracy worse than 50m
+            if (location.accuracy > 50) {
+              console.log('Ignoring inaccurate location, accuracy:', location.accuracy.toFixed(1), 'm')
+              return
+            }
 
             const coords: [number, number] = [location.longitude, location.latitude]
             lastPosition = coords
@@ -63,12 +97,19 @@ export const locationService = {
           }
         )
 
-        console.log('locationService: BackgroundGeolocation started, watchId:', watchId)
-
       } else {
         // Web fallback
         const id = navigator.geolocation.watchPosition(
           (pos) => {
+            /*debugLog(`RAW location: ${JSON.stringify({
+              lat:      pos?.coords.latitude,
+              lng:      pos?.coords.longitude,
+              time:     pos?.timestamp,
+              timeAge:  pos?.timestamp ? (Date.now() - pos?.timestamp) / 1000 : 'null',
+              accuracy: pos?.coords.accuracy,
+              source:   "web"
+            })}`)*/
+
             const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude]
 
             if (lastPosition) {
@@ -87,7 +128,6 @@ export const locationService = {
         )
 
         watchId = String(id)
-        console.log('locationService: Web watchPosition started, watchId:', watchId)
       }
     } finally {
       isStarting = false
@@ -101,7 +141,6 @@ export const locationService = {
       } else {
         navigator.geolocation.clearWatch(Number(watchId))
       }
-      console.log('locationService: stopped, watchId:', watchId)
       watchId = null
     }
     positionHandler = null

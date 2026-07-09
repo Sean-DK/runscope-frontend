@@ -1,6 +1,6 @@
 import type React from 'react'
 
-// Design tokens — RunScope design system
+// Design tokens - RunScope design system
 
 export const C = {
   base:          '#0A0B0D',

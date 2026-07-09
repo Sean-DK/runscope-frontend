@@ -237,7 +237,7 @@ const TargetTimeStep = ({
   const isValid = totalSeconds > 0
 
   return (
-    <StepShell title="Target time" subtitle="Optional — set a goal to race against." onBack={onBack}>
+    <StepShell title="Target time" subtitle="Optional - set a goal to race against." onBack={onBack}>
       {prs.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: 0, textAlign: 'center' }}>
@@ -370,8 +370,8 @@ const ConfirmStep = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 1, borderRadius: 16, overflow: 'hidden', border: `1px solid ${C.hairline}` }}>
       <SummaryRow label="Route" value={route.name} />
       <SummaryRow label="Distance" value={formatDistance(route.totalDistance, useMetric)} />
-      <SummaryRow label="Target time" value={targetTimeSeconds ? fmtTime(targetTimeSeconds) : '—'} highlight={!!targetTimeSeconds} />
-      <SummaryRow label="Shared PR" value={prTimeSeconds ? fmtTime(prTimeSeconds) : '—'} highlight={!!prTimeSeconds} />
+      <SummaryRow label="Target time" value={targetTimeSeconds ? fmtTime(targetTimeSeconds) : '--'} highlight={!!targetTimeSeconds} />
+      <SummaryRow label="Shared PR" value={prTimeSeconds ? fmtTime(prTimeSeconds) : '--'} highlight={!!prTimeSeconds} />
     </div>
 
     {/* Info callout */}

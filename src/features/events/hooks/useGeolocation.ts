@@ -6,7 +6,7 @@ interface GeolocationOptions {
   onError?: (error: GeolocationPositionError) => void
 }
 
-// Haversine formula — distance between two GPS coords in meters
+// Haversine formula - distance between two GPS coords in meters
 export const haversineDistance = (
   [lng1, lat1]: [number, number],
   [lng2, lat2]: [number, number]

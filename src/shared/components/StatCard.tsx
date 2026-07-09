@@ -19,7 +19,7 @@ export const StatCard = ({ label, value, icon, onClick }: { label: string; value
     <div style={{ color: C.textSecondary }}>{icon}</div>
     <div>
       <div style={{ fontFamily: F.display, fontSize: 28, fontWeight: 700, color: C.textPrimary, letterSpacing: '-.02em', lineHeight: 1 }}>
-        {value ?? '—'}
+        {value ?? '--'}
       </div>
       <div style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary, marginTop: 3 }}>
         {label}

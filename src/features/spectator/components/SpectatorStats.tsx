@@ -7,7 +7,7 @@ const MILE = 1609.344
 const KM   = 1000
 
 const fmtPace = (spm: number | null, metric: boolean): string => {
-  if (spm === null) return '—'
+  if (spm === null) return '--'
   const spu = metric ? spm / (MILE / KM) : spm
   const m   = Math.floor(spu / 60)
   const s   = Math.round(spu % 60)
@@ -15,7 +15,7 @@ const fmtPace = (spm: number | null, metric: boolean): string => {
 }
 
 const fmtElapsed = (seconds: number | null): string => {
-  if (seconds === null) return '—'
+  if (seconds === null) return '--'
   const h   = Math.floor(seconds / 3600)
   const m   = Math.floor((seconds % 3600) / 60)
   const s   = seconds % 60
@@ -24,14 +24,14 @@ const fmtElapsed = (seconds: number | null): string => {
 }
 
 const fmtDist = (meters: number | null, metric: boolean): string => {
-  if (meters === null) return '—'
+  if (meters === null) return '--'
   return metric
     ? `${(meters / KM).toFixed(2)} km`
     : `${(meters / MILE).toFixed(2)} mi`
 }
 
 const fmtETA = (ts: string | null): string => {
-  if (!ts) return '—'
+  if (!ts) return '--'
   return new Date(ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
 }
 
@@ -47,8 +47,7 @@ interface SpectatorStatsProps {
 }
 
 export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
-  const { event, stats, connectionStatus } = useSpectatorStore()
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const { event, stats, connectionStatus, drawerOpen, setDrawerOpen } = useSpectatorStore()
   const [liveElapsed, setLiveElapsed] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -77,6 +76,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
 
   if (!event) return null
 
+  const isPending   = event.status === 'Pending'
   const isCancelled = event.status === 'Cancelled'
   const isFinished  = event.status === 'Finished' || event.status === 'Ended'
   const totalDist   = event.route.totalDistance ?? 0
@@ -87,8 +87,8 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
   const distCovered    = fmtDist(covered, useMetric)
   const distRemaining  = fmtDist(remaining, useMetric)
   const distTotal      = fmtDist(totalDist, useMetric)
-  const avgPace        = fmtPace(stats.averagePaceSecondsPerMile, useMetric)
-  const currPace       = fmtPace(stats.currentPaceSecondsPerMile, useMetric)
+  const avgPace        = isPending ? '--' : fmtPace(stats.averagePaceSecondsPerMile, useMetric)
+  const currPace       = isPending ? '--' : fmtPace(stats.currentPaceSecondsPerMile, useMetric)
   const elapsed        = fmtElapsed(liveElapsed)
   const estFinish      = fmtElapsed((stats.elapsedSeconds ?? 0) + (stats.estimatedFinishSeconds ?? 0))
   const targetFinish   = fmtElapsed(event.targetTimeSeconds)
@@ -128,7 +128,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
         borderBottom:   'none',
       }}>
         <div
-          onClick={() => setDrawerOpen((o) => !o)}
+          onClick={() => setDrawerOpen(!drawerOpen)}
           style={{ padding: '12px 20px 0px', cursor: 'pointer' }}
         >
           {/* Handle pill */}
@@ -136,7 +136,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
             {(!isCancelled  && !isFinished) && (<div style={{ width: 36, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.2)' }} />)}
           </div>
 
-          {/* Cancellation summary — replaces progress card */}
+          {/* Cancellation summary - replaces progress card */}
           {isCancelled ? (
             <div style={{ margin: '0 16px 12px', padding: '18px 20px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
               {/* Header row */}
@@ -189,7 +189,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
               </div>
             </div>
           ) : isFinished ? (
-            /* Finished summary — replaces progress card */
+            /* Finished summary - replaces progress card */
             <div style={{ margin: '0 16px 12px', padding: '18px 20px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
               {/* Header row */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
@@ -239,6 +239,34 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
                 </div>
               </div>
             </div>
+          ) : isPending ? (
+            /* Pending - waiting for start line */
+            <div style={{ margin: '0 16px 12px', padding: '18px 20px', textAlign: 'center' }}>
+              <div style={{
+                display:        'inline-flex',
+                alignItems:     'center',
+                gap:            8,
+                marginBottom:   12,
+              }}>
+                <span style={{
+                  width:        8,
+                  height:       8,
+                  borderRadius: '50%',
+                  background:   C.volt,
+                  animation:    'rsBlink 1.2s infinite',
+                  flexShrink:   0,
+                }} />
+                <span style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.volt }}>
+                  Waiting
+                </span>
+              </div>
+              <p style={{ fontFamily: F.ui, fontSize: 15, fontWeight: 600, color: C.textPrimary, margin: '0 0 6px', lineHeight: 1.4 }}>
+                Your runner hasn't started yet - hang tight!
+              </p>
+              <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: 0, lineHeight: 1.5 }}>
+                The clock starts automatically when they cross the start line.
+              </p>
+            </div>
           ) : (
             /* Normal progress card */
             totalDist > 0 && (
@@ -267,7 +295,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
             )
           )}
 
-          {/* Collapsible stat cards — hidden when cancelled or finished */}
+          {/* Collapsible stat cards - hidden when cancelled or finished */}
           {(!isCancelled && !isFinished) && (
             <div style={{
               maxHeight:  drawerOpen ? '400px' : '0px',
@@ -320,7 +348,7 @@ const StatCard = ({ label, value, highlight }: { label: string; value: string; h
       fontSize:           22,
       fontWeight:         700,
       fontVariantNumeric: 'tabular-nums',
-      color:              highlight ? C.volt : (value === '—' ? C.textTertiary : C.textPrimary),
+      color:              highlight ? C.volt : (value === '--' ? C.textTertiary : C.textPrimary),
       margin:             0,
       letterSpacing:      '-.01em',
     }}>

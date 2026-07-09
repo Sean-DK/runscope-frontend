@@ -12,7 +12,7 @@ export const UpdatePrompt = () => {
 
     // Dynamically import so the build doesn't fail when VitePWA is disabled
     import('virtual:pwa-register/react').then(({ }) => {
-      // Can't call hooks inside a promise — use the non-hook version instead
+      // Can't call hooks inside a promise - use the non-hook version instead
     }).catch(() => {})
 
     import('virtual:pwa-register').then(({ registerSW }) => {

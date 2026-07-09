@@ -38,7 +38,7 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
       boxSizing:      'border-box',
     }}>
 
-      {/* Header — fixed */}
+      {/* Header - fixed */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 18px 12px', flexShrink: 0 }}>
         <span style={{ fontFamily: F.ui, fontSize: 13, fontWeight: 700, color: C.textSecondary }}>
           Building route
@@ -48,7 +48,7 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
         </button>
       </div>
 
-      {/* Distance card — fixed */}
+      {/* Distance card - fixed */}
       {dist > 0 && (
         <div style={{ margin: '0 14px 16px', padding: '14px 16px', background: C.elevated, border: `1px solid ${C.hairline}`, borderRadius: 14, flexShrink: 0 }}>
           <div style={{ fontFamily: F.display, fontSize: 28, fontWeight: 700, letterSpacing: '-.02em', color: C.textPrimary }}>
@@ -60,7 +60,7 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
         </div>
       )}
 
-      {/* Route name — fixed */}
+      {/* Route name - fixed */}
       <div style={{ padding: '0 14px 14px', flexShrink: 0 }}>
         <input
           type="text"
@@ -83,7 +83,7 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
         />
       </div>
 
-      {/* Waypoint list — scrollable, takes remaining space */}
+      {/* Waypoint list - scrollable, takes remaining space */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 14px' }}>
         <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: '0 0 10px' }}>
           Waypoints
@@ -146,7 +146,7 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
         })}
       </div>
 
-      {/* Import — fixed */}
+      {/* Import - fixed */}
       <div style={{ padding: '12px 14px 0', flexShrink: 0 }}>
         <input ref={fileInputRef} type="file" accept=".gpx,.kml" style={{ display: 'none' }}
           onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }}
@@ -156,14 +156,14 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
         </button>
       </div>
 
-      {/* Error — fixed */}
+      {/* Error - fixed */}
       {error && (
         <div style={{ margin: '10px 14px 0', padding: '10px 12px', background: 'rgba(255,82,71,.1)', border: `1px solid rgba(255,82,71,.25)`, borderRadius: 10, flexShrink: 0 }}>
           <p style={{ fontFamily: F.ui, fontSize: 13, color: C.red, margin: 0 }}>{error}</p>
         </div>
       )}
 
-      {/* Actions — fixed at bottom */}
+      {/* Actions - fixed at bottom */}
       <div style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
         <button
           onClick={async () => { const ok = await handleSave(); if (ok) navigate('/routes') }}

@@ -32,7 +32,7 @@ export const fetchClient = async <T>(
     throw new ApiError(res.status, message)
   }
 
-  // 204 No Content — return undefined cast to T
+  // 204 No Content - return undefined cast to T
   if (res.status === 204) return undefined as T
 
   return res.json()

@@ -14,7 +14,7 @@ const fmtDist = (m: number, metric: boolean) =>
   metric ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`
 
 const fmtElev = (meters: number | null, useMetric: boolean): string => {
-  if (meters === null) return '—'
+  if (meters === null) return '--'
   if (useMetric) {
     return `${Math.round(meters)}m`
   }

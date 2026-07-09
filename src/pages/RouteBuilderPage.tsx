@@ -75,7 +75,7 @@ export const RouteBuilderPage = () => {
         />
       )}
 
-      {/* Backdrop — blocks map interaction and closes sidebar on tap */}
+      {/* Backdrop - blocks map interaction and closes sidebar on tap */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}

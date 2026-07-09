@@ -12,7 +12,7 @@ export const AppLayout = ({ children, hideTabBar = false }: AppLayoutProps) => (
     <div style={{
       display:         'flex',
       flexDirection:   'column',
-      height:          '100dvh',  // fixed height — never grows beyond viewport
+      height:          '100dvh',  // fixed height - never grows beyond viewport
       backgroundColor: C.base,
       overflow:        'hidden',  // prevent outer scroll
     }}>

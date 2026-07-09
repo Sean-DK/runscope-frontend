@@ -39,7 +39,7 @@ export const useActiveEventRedirect = () => {
       // Redirect to host page
       navigate(`/events/${event.id}/host`)
     } catch {
-      // No active event or error — proceed normally
+      // No active event or error - proceed normally
     }
   }, [isSignedIn, location.pathname, navigate, setActiveEvent, setHasTriggeredStartLine, setHasTriggeredFinishLine])
 

@@ -6,11 +6,42 @@ import { getOrderedRouteCoordinates } from '../../routes/utils/routeGeometry'
 
 const IS_DEV = import.meta.env.DEV
 const SIGNALR_HUB_URL = import.meta.env.VITE_SIGNALR_HUB_URL as string | undefined
+const DEBOUNCE_MS = 2000
 
 export const useSpectatorSignalR = (eventId: string | null) => {
   const store = useSpectatorStore()
   const connectionRef = useRef<HubConnection | null>(null)
   const dummyIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  // Debounce buffer — holds the most recent LocationUpdate received
+  // during the current 2s window, applied only when the window elapses
+  const pendingLocationRef = useRef<EventLocation | null>(null)
+  const debounceTimerRef   = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const startDebounceLoop = useCallback(() => {
+    if (debounceTimerRef.current) return // already running
+
+    debounceTimerRef.current = setInterval(() => {
+      if (pendingLocationRef.current) {
+        store.applyLocationUpdate(pendingLocationRef.current)
+        pendingLocationRef.current = null
+      }
+    }, DEBOUNCE_MS)
+  }, [store])
+
+  const stopDebounceLoop = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearInterval(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    pendingLocationRef.current = null
+  }, [])
+
+  // Called on every incoming LocationUpdate — just updates the buffer,
+  // the debounce loop is responsible for actually applying it
+  const bufferLocationUpdate = useCallback((location: EventLocation) => {
+    pendingLocationRef.current = location
+  }, [])
 
   const stopDummy = useCallback(() => {
     if (dummyIntervalRef.current) {
@@ -24,8 +55,8 @@ export const useSpectatorSignalR = (eventId: string | null) => {
     if (!event) return
 
     store.setConnectionStatus('Connected')
+    startDebounceLoop()
 
-    // Simulate the racer moving along the route segments
     const allCoords = getOrderedRouteCoordinates(event.route)
     if (allCoords.length === 0) return
 
@@ -40,7 +71,6 @@ export const useSpectatorSignalR = (eventId: string | null) => {
 
       const coordinates = allCoords[index] as [number, number]
 
-      // Rough distance increment per step
       if (index > 0) {
         const prev = allCoords[index - 1] as [number, number]
         const R = 6371000
@@ -55,7 +85,6 @@ export const useSpectatorSignalR = (eventId: string | null) => {
         distanceCovered += R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
       }
 
-      // Simulate ~9 min/mile pace in seconds per meter
       const paceSecondsPerMile = 540
 
       const location: EventLocation = {
@@ -66,15 +95,14 @@ export const useSpectatorSignalR = (eventId: string | null) => {
         averagePaceSecondsPerMile: paceSecondsPerMile + (Math.random() * 10 - 5),
       }
 
-      store.applyLocationUpdate(location)
+      bufferLocationUpdate(location)
       index++
-    }, 1500) // fast interval for testing; real updates come every ~10s
-  }, [store, stopDummy])
+    }, 1500)
+  }, [store, stopDummy, startDebounceLoop, bufferLocationUpdate])
 
   const connect = useCallback(async (eventId: string) => {
-    // Use dummy emitter in dev if no SignalR hub URL is configured
     if (IS_DEV && !SIGNALR_HUB_URL) {
-      setTimeout(() => startDummy(eventId), 800) // brief delay to simulate connection
+      setTimeout(() => startDummy(eventId), 800)
       return
     }
 
@@ -87,8 +115,12 @@ export const useSpectatorSignalR = (eventId: string | null) => {
         .configureLogging(LogLevel.Warning)
         .build()
 
+      // Buffer incoming updates instead of applying them immediately —
+      // the debounce loop applies only the latest one every 2 seconds.
+      // This smooths out near-simultaneous/out-of-order deliveries and
+      // gives the racer marker time to animate smoothly between points.
       connection.on('LocationUpdate', (location: EventLocation) => {
-        store.applyLocationUpdate(location)
+        bufferLocationUpdate(location)
       })
 
       connection.on('StatusUpdate', (update: {
@@ -100,7 +132,7 @@ export const useSpectatorSignalR = (eventId: string | null) => {
       }) => {
         const { event } = useSpectatorStore.getState()
         if (!event) return
-    
+
         useSpectatorStore.getState().setEvent({
             ...event,
             status: update.status as RaceEvent['status'],
@@ -119,21 +151,23 @@ export const useSpectatorSignalR = (eventId: string | null) => {
       await connection.invoke('JoinEvent', eventId)
 
       store.setConnectionStatus('Connected')
+      startDebounceLoop()
       connectionRef.current = connection
     } catch {
       store.setConnectionStatus('Disconnected')
       store.setError('Could not connect to the event. Please refresh to try again.')
     }
-  }, [store, startDummy])
+  }, [store, startDummy, startDebounceLoop, bufferLocationUpdate])
 
   const disconnect = useCallback(async () => {
     stopDummy()
+    stopDebounceLoop()
     if (connectionRef.current) {
       await connectionRef.current.stop()
       connectionRef.current = null
     }
     store.setConnectionStatus('Disconnected')
-  }, [store, stopDummy])
+  }, [store, stopDummy, stopDebounceLoop])
 
   useEffect(() => {
     if (!eventId) return

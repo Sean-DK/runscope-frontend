@@ -13,7 +13,7 @@ const fmtTime = (startedAt: string, finishedAt: string): string => {
 }
 
 const fmtPace = (startedAt: string, finishedAt: string, totalMeters: number): string => {
-  if (!totalMeters) return '—'
+  if (!totalMeters) return '--'
   const s = Math.floor((new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000)
   const spm = s / (totalMeters / 1000)
   const m = Math.floor(spm / 60)

@@ -38,8 +38,7 @@ export const SpectatorPage = () => {
           applyLocationUpdate(e.lastLocation)
         }
       })
-      .catch((err) => {
-        console.log('getEventById failed, falling back to dummy:', err)
+      .catch(() => {
         if (import.meta.env.DEV) {
           setConnectionStatus('Connected')
           setEvent({
@@ -195,7 +194,7 @@ export const SpectatorPage = () => {
           background: 'rgba(10,11,13,.85)', backdropFilter: 'blur(8px)',
           fontFamily: F.ui, fontSize: 12, color: C.textSecondary, textAlign: 'center',
         }}>
-          {connectionStatus === 'Disconnected' ? 'Connection lost — pull to refresh' : 'Connecting to racer...'}
+          {connectionStatus === 'Disconnected' ? 'Connection lost - pull to refresh' : 'Connecting to racer...'}
         </div>
       )}
 

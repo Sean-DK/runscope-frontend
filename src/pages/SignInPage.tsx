@@ -111,7 +111,7 @@ export const SignInPage = () => {
             onClick={() => navigate('/join')}
             style={{ color: C.volt, fontWeight: 600, cursor: 'pointer', fontSize: 13 }}
           >
-            Join as a spectator — no sign in needed
+            Join as a spectator - no sign in needed
           </span>
         </div>
       </div>

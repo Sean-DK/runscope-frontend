@@ -13,6 +13,7 @@ export interface SpectatorStats {
   averagePaceSecondsPerMile: number | null
   elapsedSeconds: number | null
   distanceRemainingMeters: number | null
+  distanceFromStart:          number | null
   estimatedFinishSeconds: number | null   // seconds from now until finish
   estimatedFinishTimestamp: string | null // ISO timestamp of estimated finish
 }

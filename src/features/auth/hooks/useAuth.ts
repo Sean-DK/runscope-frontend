@@ -14,7 +14,6 @@ export const useAuth = () => {
   store.setLoading(true)
   try {
     const user = await authApi.getMe()
-    console.log('checkSession: getMe returned', user)
     store.setUser(user)
   } finally {
     store.setLoading(false)
@@ -31,7 +30,7 @@ export const useAuth = () => {
         presentationStyle: 'popover',
       })
     } else {
-      // Web — use form submit to bypass React Router
+      // Web - use form submit to bypass React Router
       const form = document.createElement('form')
       form.method = 'GET'
       form.action = url

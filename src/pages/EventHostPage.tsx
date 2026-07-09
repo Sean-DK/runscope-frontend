@@ -16,7 +16,7 @@ export const EventHostPage = () => {
       return
     }
 
-    // Store is empty — try to recover from server (e.g. after page refresh)
+    // Store is empty - try to recover from server (e.g. after page refresh)
     rehydrateActiveEvent().then((found) => {
       if (!found) navigate('/routes')
     }).finally(() => {

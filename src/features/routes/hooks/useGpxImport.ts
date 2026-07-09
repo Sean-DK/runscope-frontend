@@ -141,7 +141,7 @@ export const useGpxImport = () => {
         // Add waypoints to store
         waypoints.forEach((wp) => addWaypoint(wp))
 
-        // Build segments from raw GPS coords — no Mapbox snapping
+        // Build segments from raw GPS coords - no Mapbox snapping
         const segments = buildRawSegments(rawCoords, waypoints, indices)
         setSegments(segments)
       } catch (err) {

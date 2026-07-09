@@ -21,6 +21,7 @@ import { PastEventsPage } from './pages/PastEventsPage'
 import { PastEventDetailPage } from './pages/PastEventDetailPage'
 import { YouPage } from './pages/YouPage'
 import { Browser } from '@capacitor/browser'
+import { DemoPage } from './pages/DemoPage'
 
 const AppRoutes = () => {
   const navigate = useNavigate()
@@ -39,7 +40,6 @@ const AppRoutes = () => {
     CapApp.addListener('appUrlOpen', async (event) => {
       const url = new URL(event.url)
       const path = url.pathname + url.search
-      console.log('Deep link received:', path)
   
       // Close the in-app browser if it's open
       try {
@@ -58,7 +58,7 @@ const AppRoutes = () => {
 
   return (
     <Routes>
-      {/* Public routes — no header, no auth */}
+      {/* Public routes - no header, no auth */}
       <Route path="/" element={<HomePage />} />
       <Route path="/sign-in" element={<SignInPage />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
@@ -66,8 +66,9 @@ const AppRoutes = () => {
       <Route path="/events/:id/units" element={<UnitSelectPage />} />
       <Route path="/events/:id/watch" element={<SpectatorPage />} />
       <Route path="/routes/shared/:id" element={<SharedRoutePage />} />
+      <Route path="/demo" element={<DemoPage />} />
 
-      {/* Authenticated routes — AppLayout provides AuthGuard + AppHeader */}
+      {/* Authenticated routes - AppLayout provides AuthGuard + AppHeader */}
       <Route path="/you" element={<AppLayout><YouPage /></AppLayout>} />
       <Route path="/routes" element={<AppLayout><RoutesPage /></AppLayout>} />
       <Route path="/routes/:id" element={<AppLayout><RouteDetailPage /></AppLayout>} />
@@ -75,7 +76,7 @@ const AppRoutes = () => {
       <Route path="/events/past" element={<AppLayout><PastEventsPage /></AppLayout>} />
       <Route path="/events/past/:id" element={<AppLayout><PastEventDetailPage /></AppLayout>} />
 
-      {/* Authenticated but full-screen — no tab bar */}
+      {/* Authenticated but full-screen - no tab bar */}
       <Route path="/route-builder" element={<AppLayout hideTabBar><RouteBuilderPage /></AppLayout>} />
       <Route path="/events/:id/host" element={<AppLayout hideTabBar><EventHostPage /></AppLayout>} />
     </Routes>

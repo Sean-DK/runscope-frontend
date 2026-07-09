@@ -386,7 +386,7 @@ export const YouPage = () => {
             overflow:     'hidden',
             textOverflow: 'ellipsis',
           }}>
-            {user?.name ?? '—'}
+            {user?.name ?? '-'}
           </div>
           <div style={{
             fontFamily:   F.ui,
@@ -397,7 +397,7 @@ export const YouPage = () => {
             overflow:     'hidden',
             textOverflow: 'ellipsis',
           }}>
-            {user?.email ?? '—'}
+            {user?.email ?? '-'}
           </div>
         </div>
       </div>
@@ -474,7 +474,7 @@ export const YouPage = () => {
             <SettingRow
               key={key}
               label={label}
-              value={pr ? fmtTime(pr.timeSeconds) : '—'}
+              value={pr ? fmtTime(pr.timeSeconds) : '--'}
               onClick={() => setEditingDistance({ key, label })}
               showChevron={false}
               trailing={
@@ -486,7 +486,7 @@ export const YouPage = () => {
                     fontVariantNumeric: 'tabular-nums',
                     color:              pr ? C.volt : C.textTertiary,
                   }}>
-                    {pr ? fmtTime(pr.timeSeconds) : '—'}
+                    {pr ? fmtTime(pr.timeSeconds) : '--'}
                   </span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.textTertiary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="9 18 15 12 9 6" />

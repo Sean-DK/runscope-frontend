@@ -16,7 +16,7 @@ interface AuthStoreState {
 
 export const useAuthStore = create<AuthStoreState>((set) => ({
   user: null,
-  isLoading: true, // start true — we check session on app load
+  isLoading: true, // start true - we check session on app load
   isSignedIn: false,
 
   setUser: (user) => set({ user, isSignedIn: !!user }),

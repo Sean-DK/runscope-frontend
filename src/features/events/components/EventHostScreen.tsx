@@ -4,8 +4,12 @@ import { Capacitor } from '@capacitor/core'
 import { EventCodeDisplay } from './EventCodeDisplay'
 import { CancelEventModal } from './CancelEventModal'
 import { useEventHost } from '../hooks/useEventHost'
+import { useUnits } from '../../../shared/hooks/useUnits'
 import { CancelReason } from '../types'
 import { C, F, screenPad } from '../../../shared/ds'
+
+const MILE = 1609.344
+const KM   = 1000
 
 const formatElapsed = (seconds: number): string => {
   const h = Math.floor(seconds / 3600)
@@ -15,8 +19,24 @@ const formatElapsed = (seconds: number): string => {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
 }
 
+const fmtDist = (meters: number | null, useMetric: boolean): string => {
+  if (meters === null) return '--'
+  return useMetric
+    ? `${(meters / KM).toFixed(2)} km`
+    : `${(meters / MILE).toFixed(2)} mi`
+}
+
+const fmtPace = (spm: number | null, useMetric: boolean): string => {
+  if (spm === null) return '--'
+  const spu = useMetric ? spm / (MILE / KM) : spm
+  const m   = Math.floor(spu / 60)
+  const s   = Math.round(spu % 60)
+  return `${m}:${String(s).padStart(2, '0')}${useMetric ? '/km' : '/mi'}`
+}
+
 export const EventHostScreen = () => {
   const navigate = useNavigate()
+  const { useMetric } = useUnits()
   const {
     activeEvent,
     isEnding,
@@ -27,7 +47,7 @@ export const EventHostScreen = () => {
   } = useEventHost()
 
   const [showCancelModal, setShowCancelModal] = useState(false)
-  const [displaySeconds, setDisplaySeconds] = useState(0)
+  const [displaySeconds, setDisplaySeconds]   = useState(0)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const isNative = Capacitor.isNativePlatform()
@@ -63,6 +83,10 @@ export const EventHostScreen = () => {
   const isFinished = activeEvent.status === 'Finished'
   const isPending  = activeEvent.status === 'Pending'
   const canCancel  = isPending || isActive
+
+  const lastLocation = activeEvent.lastLocation
+  const distValue    = fmtDist(lastLocation?.distanceFromStart ?? null, useMetric)
+  const paceValue    = fmtPace(lastLocation?.currentPaceSecondsPerMile ?? null, useMetric)
 
   return (
     <div style={{
@@ -135,7 +159,7 @@ export const EventHostScreen = () => {
         </div>
       )}
 
-      {/* PWA warning — only shown when not running as native app */}
+      {/* PWA warning - only shown when not running as native app */}
       {!isNative && (
         <div style={{
           display:      'flex',
@@ -161,13 +185,7 @@ export const EventHostScreen = () => {
             </p>
             <a
               href="https://play.google.com/store/apps/details?id=net.stablesea.runscope"
-              style={{
-                fontFamily:     F.ui,
-                fontSize:       12,
-                fontWeight:     700,
-                color:          C.volt,
-                textDecoration: 'none',
-              }}
+              style={{ fontFamily: F.ui, fontSize: 12, fontWeight: 700, color: C.volt, textDecoration: 'none' }}
             >
               Download the app →
             </a>
@@ -183,11 +201,11 @@ export const EventHostScreen = () => {
         />
       </div>
 
-      {/* Stat cards — only while active */}
+      {/* Stat cards - only while active */}
       {isActive && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, width: '100%' }}>
-          <MiniStatCard label="KM so far" value="—" />
-          <MiniStatCard label="Pace" value="—" />
+          <MiniStatCard label='Distance' value={distValue} />
+          <MiniStatCard label='Pace'     value={paceValue} />
         </div>
       )}
 
@@ -267,7 +285,7 @@ const MiniStatCard = ({ label, value }: { label: string; value: string }) => (
     <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.13em', textTransform: 'uppercase', color: C.textTertiary, margin: '0 0 6px' }}>
       {label}
     </p>
-    <p style={{ fontFamily: F.display, fontSize: 24, fontWeight: 700, color: C.textPrimary, margin: 0, letterSpacing: '-.01em' }}>
+    <p style={{ fontFamily: F.display, fontSize: 24, fontWeight: 700, color: C.textPrimary, margin: 0, letterSpacing: '-.01em', fontVariantNumeric: 'tabular-nums' }}>
       {value}
     </p>
   </div>

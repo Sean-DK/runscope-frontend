@@ -40,7 +40,7 @@ export const PastEventsPage = () => {
       minHeight:       0,        // required for nested flex scroll to work
     }}>
 
-      {/* Page header — fixed */}
+      {/* Page header - fixed */}
       <div style={{ padding: `20px ${screenPad}px 16px`, flexShrink: 0 }}>
         <h1 style={{
           fontFamily:    F.display,
@@ -54,7 +54,7 @@ export const PastEventsPage = () => {
         </h1>
       </div>
 
-      {/* Stat cards — fixed */}
+      {/* Stat cards - fixed */}
       <div style={{ padding: `0 ${screenPad}px 20px`, flexShrink: 0 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <StatCard
@@ -72,7 +72,7 @@ export const PastEventsPage = () => {
         </div>
       </div>
 
-      {/* List — scrollable, takes remaining space */}
+      {/* List - scrollable, takes remaining space */}
       <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
         <PastEventList
           events={events}

@@ -67,7 +67,7 @@ export const JoinEventPage = () => {
         </p>
       </div>
 
-      {/* 6 code boxes — tapping them focuses the hidden input */}
+      {/* 6 code boxes - tapping them focuses the hidden input */}
       <div
         style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 8, cursor: 'text' }}
         onClick={() => inputRef.current?.focus()}
@@ -109,7 +109,7 @@ export const JoinEventPage = () => {
         })}
       </div>
 
-      {/* Hidden input — captures keyboard input and drives the code boxes */}
+      {/* Hidden input - captures keyboard input and drives the code boxes */}
       <input
         ref={inputRef}
         value={code}
