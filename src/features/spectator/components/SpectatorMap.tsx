@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import Map, { Layer, MapRef, Marker, Source } from 'react-map-gl/mapbox'
 import { Feature, LineString } from 'geojson'
 import { useSpectatorStore } from '../store/spectatorStore'
@@ -11,7 +11,6 @@ import { C } from '../../../shared/ds'
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string
 const MAP_STYLE = 'mapbox://styles/seansc/cmr0nb8ey000001s48tlcheew'
-const MARKER_ANIMATION_MS = 2000 // match the 2s debounce so movement is continuous
 
 const getRouteBounds = (
   route: Route
@@ -51,12 +50,6 @@ const splitRouteAtPosition = (
   }
 }
 
-// Simple ease-in-out for smoother acceleration/deceleration
-const easeInOutQuad = (t: number): number =>
-  t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
-
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
-
 export const SpectatorMap = () => {
   const mapRef = useRef<MapRef>(null)
   const hasInitiallyFollowed = useRef(false)
@@ -71,75 +64,17 @@ export const SpectatorMap = () => {
   } = useSpectatorStore()
 
   const route = event?.route
+
   const allCoords = route ? getOrderedRouteCoordinates(route) : []
 
   const displayPosition = racerPosition && allCoords.length > 1
     ? snapToRoute(racerPosition, allCoords, 20, stats.distanceFromStart ?? 0, 1000)
     : racerPosition
 
-  // Animated marker position — smoothly interpolates toward displayPosition
-  // over MARKER_ANIMATION_MS instead of snapping instantly. This gives the
-  // spectator a fluid sense of movement even though real updates only
-  // arrive roughly every 2 seconds via the debounce buffer.
-  const [animatedPosition, setAnimatedPosition] = useState<[number, number] | null>(displayPosition)
-  const animationStartRef = useRef<[number, number] | null>(null)
-  const animationTargetRef = useRef<[number, number] | null>(null)
-  const animationFrameRef = useRef<number | null>(null)
-  const animationStartTimeRef = useRef<number>(0)
-
-  useEffect(() => {
-    if (!displayPosition) return
-
-    // First position ever — snap immediately, nothing to animate from
-    if (!animationTargetRef.current) {
-      animationTargetRef.current = displayPosition
-      setAnimatedPosition(displayPosition)
-      return
-    }
-
-    // New target differs from what we were already animating toward
-    const [prevLng, prevLat] = animationTargetRef.current
-    const [nextLng, nextLat] = displayPosition
-    if (prevLng === nextLng && prevLat === nextLat) return
-
-    animationStartRef.current = animatedPosition ?? displayPosition
-    animationTargetRef.current = displayPosition
-    animationStartTimeRef.current = performance.now()
-
-    if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current)
-
-    const step = (now: number) => {
-      const elapsed = now - animationStartTimeRef.current
-      const t = Math.min(1, elapsed / MARKER_ANIMATION_MS)
-      const eased = easeInOutQuad(t)
-
-      const start  = animationStartRef.current!
-      const target = animationTargetRef.current!
-
-      setAnimatedPosition([
-        lerp(start[0], target[0], eased),
-        lerp(start[1], target[1], eased),
-      ])
-
-      if (t < 1) {
-        animationFrameRef.current = requestAnimationFrame(step)
-      } else {
-        animationFrameRef.current = null
-      }
-    }
-
-    animationFrameRef.current = requestAnimationFrame(step)
-
-    return () => {
-      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayPosition?.[0], displayPosition?.[1]])
-
   const bottomPadding = drawerOpen ? 510 : 220
 
   const { traversed, remaining } = stats.distanceFromStart !== null && event?.status !== 'Pending'
-    ? splitRouteAtPosition(allCoords, animatedPosition)
+    ? splitRouteAtPosition(allCoords, displayPosition)
     : { traversed: [], remaining: allCoords }
 
   const traversedGeoJson: Feature<LineString> = {
@@ -173,7 +108,7 @@ export const SpectatorMap = () => {
 
   useEffect(() => {
     if (mapMode !== 'follow' || !displayPosition || !mapRef.current) return
-
+  
     if (!hasInitiallyFollowed.current) {
       mapRef.current.easeTo({
         center:   displayPosition,
@@ -183,12 +118,10 @@ export const SpectatorMap = () => {
       })
       hasInitiallyFollowed.current = true
     } else {
-      // Match the map pan duration to the marker animation duration so
-      // the camera and the dot move together smoothly
       mapRef.current.easeTo({
         center:   displayPosition,
         zoom:     mapRef.current.getZoom(),
-        duration: MARKER_ANIMATION_MS,
+        duration: 800,
         padding:  { top: 0, bottom: bottomPadding, left: 0, right: 0 },
       })
     }
@@ -218,6 +151,8 @@ export const SpectatorMap = () => {
         mapStyle={MAP_STYLE}
         onLoad={handleMapLoad}
       >
+        {/* Traversed portion - muted gray, behind us */}
+        {/* Disabled for now but leaving the code here for the future */}
         {false && traversed.length > 1 && (
           <Source id="route-traversed" type="geojson" data={traversedGeoJson}>
             <Layer
@@ -235,6 +170,7 @@ export const SpectatorMap = () => {
           </Source>
         )}
 
+        {/* Remaining portion - volt, the goal ahead */}
         {remaining.length > 1 && (
           <Source id="route-remaining" type="geojson" data={remainingGeoJson}>
             <Layer
@@ -280,7 +216,7 @@ export const SpectatorMap = () => {
           </Marker>
         )}
 
-        {animatedPosition && <RacerMarker coordinates={animatedPosition} />}
+        {displayPosition && <RacerMarker coordinates={displayPosition} />}
       </Map>
 
       {/* Map mode toggle */}

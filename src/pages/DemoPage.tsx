@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSpectatorStore } from '../features/spectator/store/spectatorStore'
 import { SpectatorMap } from '../features/spectator/components/SpectatorMap'
 import { SpectatorStats } from '../features/spectator/components/SpectatorStats'
@@ -80,7 +80,8 @@ const DEMO_SEGMENTS = DEMO_WAYPOINTS.slice(0, -1).map((wp, i) => ({
 }))
 
 const TOTAL_DISTANCE  = 37_000 // ~37km
-const TIME_SCALE      = 3600   // 1 real second = 1 simulated hour
+const TIME_SCALE      = 1800   // 1 real second = 0.5 simulated hour
+const DEBOUNCE_MS     = 2000   // matches real spectator debounce cadence
 
 const DEMO_ROUTE = {
   id:            'demo-route',
@@ -107,14 +108,27 @@ const interpolatePosition = (fraction: number): [number, number] => {
 }
 
 const PENDING_DURATION  = 3000
-const ACTIVE_DURATION   = 10000
+const ACTIVE_DURATION   = 30000
 const STEPS             = 120
 const STEP_INTERVAL     = ACTIVE_DURATION / STEPS
+
+interface DemoLocation {
+  coordinates:               [number, number]
+  timestamp:                 string
+  distanceFromStart:         number
+  currentPaceSecondsPerMile: number
+  averagePaceSecondsPerMile: number
+}
 
 export const DemoPage = () => {
   const { setEvent, applyLocationUpdate, clearSpectator, setConnectionStatus } = useSpectatorStore()
   const { useMetric } = useUnits()
   const [phase, setPhase] = useState<'pending' | 'active' | 'finished'>('pending')
+
+  // Debounce buffer — holds the latest simulated location, flushed to
+  // the store every DEBOUNCE_MS to match real spectator update cadence
+  const pendingLocationRef = useRef<DemoLocation | null>(null)
+  const debounceTimerRef   = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
     clearSpectator()
@@ -124,13 +138,7 @@ export const DemoPage = () => {
       status:    'Pending' | 'Active' | 'Finished',
       startedAt: string | null,
       finishedAt: string | null,
-      lastLocation: null | {
-        coordinates:               [number, number]
-        timestamp:                 string
-        distanceFromStart:         number
-        currentPaceSecondsPerMile: number
-        averagePaceSecondsPerMile: number
-      }
+      lastLocation: DemoLocation | null
     ) => ({
       id:                'demo-event',
       eventCode:         'DEMO01',
@@ -150,72 +158,82 @@ export const DemoPage = () => {
     setEvent(makeEvent('Pending', null, null, null))
     setPhase('pending')
 
+    // Flush the latest buffered location to the store every 2 seconds —
+    // mirrors the debounce behavior spectators see with real SignalR updates
+    debounceTimerRef.current = setInterval(() => {
+      if (pendingLocationRef.current) {
+        applyLocationUpdate(pendingLocationRef.current)
+        pendingLocationRef.current = null
+      }
+    }, DEBOUNCE_MS)
+
     const pendingTimer = setTimeout(() => {
       setPhase('active')
-    
+
       let step = 0
-    
+
       const moveTimer = setInterval(() => {
         step++
         const fraction          = step / STEPS
         const position          = interpolatePosition(fraction)
         const distanceFromStart = fraction * TOTAL_DISTANCE
-    
+
         const realElapsedMs     = step * STEP_INTERVAL
         const simElapsedSeconds = (realElapsedMs / 1000) * TIME_SCALE
-    
+
         // Backdate startedAt each tick so SpectatorStats elapsed timer
         // shows simulated hours instead of real seconds
         const scaledStartedAt = new Date(Date.now() - simElapsedSeconds * 1000).toISOString()
-    
+
         const distMiles   = distanceFromStart / 1609.344
         const avgPaceSPM  = distMiles > 0 ? simElapsedSeconds / distMiles : 540
         const currPaceSPM = avgPaceSPM * (0.92 + Math.random() * 0.16)
-    
-        const location = {
+
+        const location: DemoLocation = {
           coordinates:               position,
           timestamp:                 new Date().toISOString(),
           distanceFromStart,
           currentPaceSecondsPerMile: currPaceSPM,
           averagePaceSecondsPerMile: avgPaceSPM,
         }
-    
-        // Update event with backdated startedAt so elapsed timer is correct
+
+        // Event status/timestamps update every tick (cheap), but the
+        // actual location only gets buffered — the debounce loop above
+        // is responsible for flushing it to the store
         setEvent(makeEvent('Active', scaledStartedAt, null, location))
-        applyLocationUpdate(location)
-    
+        pendingLocationRef.current = location
+
         if (step >= STEPS) {
           clearInterval(moveTimer)
           const finishedAt     = new Date().toISOString()
           const finalStartedAt = new Date(Date.now() - simElapsedSeconds * 1000).toISOString()
-    
-          applyLocationUpdate({
+
+          const finalLocation: DemoLocation = {
             coordinates:               interpolatePosition(1),
             timestamp:                 finishedAt,
             distanceFromStart:         TOTAL_DISTANCE,
             currentPaceSecondsPerMile: avgPaceSPM,
             averagePaceSecondsPerMile: avgPaceSPM,
-          })
-    
-          setEvent(makeEvent('Finished', finalStartedAt, finishedAt, {
-            coordinates:               interpolatePosition(1),
-            timestamp:                 finishedAt,
-            distanceFromStart:         TOTAL_DISTANCE,
-            currentPaceSecondsPerMile: avgPaceSPM,
-            averagePaceSecondsPerMile: avgPaceSPM,
-          }))
+          }
+
+          // Finish immediately — don't wait for the next debounce tick
+          pendingLocationRef.current = null
+          applyLocationUpdate(finalLocation)
+
+          setEvent(makeEvent('Finished', finalStartedAt, finishedAt, finalLocation))
           setPhase('finished')
         }
       }, STEP_INTERVAL)
-    
+
       // Also set initial Active state with startedAt = now (0 elapsed)
       setEvent(makeEvent('Active', new Date().toISOString(), null, null))
-    
+
       return () => clearInterval(moveTimer)
     }, PENDING_DURATION)
 
     return () => {
       clearTimeout(pendingTimer)
+      if (debounceTimerRef.current) clearInterval(debounceTimerRef.current)
       clearSpectator()
     }
   }, [])

@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react'
 
 const MILE = 1609.344
 const KM   = 1000
+const FINISH_DELAY_MS = 1200
 
 const fmtPace = (spm: number | null, metric: boolean): string => {
   if (spm === null) return '--'
@@ -51,24 +52,51 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
   const [liveElapsed, setLiveElapsed] = useState<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
+  // Delay flipping to the "finished" summary card by 2 seconds after
+  // the event actually finishes — gives the racer dot/progress bar a
+  // moment to visually reach the finish line before the UI switches over
+  const [isFinishedDelayed, setIsFinishedDelayed] = useState(false)
+  const finishDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const rawIsFinished = event?.status === 'Finished' || event?.status === 'Ended'
+
+  useEffect(() => {
+    if (finishDelayTimerRef.current) {
+      clearTimeout(finishDelayTimerRef.current)
+      finishDelayTimerRef.current = null
+    }
+
+    if (rawIsFinished) {
+      finishDelayTimerRef.current = setTimeout(() => {
+        setIsFinishedDelayed(true)
+      }, FINISH_DELAY_MS)
+    } else {
+      setIsFinishedDelayed(false)
+    }
+
+    return () => {
+      if (finishDelayTimerRef.current) clearTimeout(finishDelayTimerRef.current)
+    }
+  }, [rawIsFinished])
+
   useEffect(() => {
     if (timerRef.current) clearInterval(timerRef.current)
-  
+
     if (!event?.startedAt) {
       setLiveElapsed(null)
       return
     }
-  
+
     const stopAt = event.finishedAt ?? event.endedAt ?? null
-  
+
     setLiveElapsed(getElapsedSeconds(event.startedAt, stopAt))
-  
+
     if (!stopAt) {
       timerRef.current = setInterval(() => {
         setLiveElapsed(getElapsedSeconds(event.startedAt!, null))
       }, 1000)
     }
-  
+
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
@@ -78,7 +106,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
 
   const isPending   = event.status === 'Pending'
   const isCancelled = event.status === 'Cancelled'
-  const isFinished  = event.status === 'Finished' || event.status === 'Ended'
+  const isFinished  = isFinishedDelayed
   const totalDist   = event.route.totalDistance ?? 0
   const remaining   = event.status === 'Pending' ? totalDist : stats.distanceRemainingMeters ?? totalDist
   const covered     = Math.max(0, totalDist - remaining)
@@ -139,7 +167,6 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
           {/* Cancellation summary - replaces progress card */}
           {isCancelled ? (
             <div style={{ margin: '0 16px 12px', padding: '18px 20px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
-              {/* Header row */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
                 <div style={{
                   width:          36,
@@ -168,7 +195,6 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
                 </div>
               </div>
 
-              {/* Stats row */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div style={{ background: C.elevated, borderRadius: 12, padding: '12px 14px' }}>
                   <p style={{ fontFamily: F.ui, fontSize: 10, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: '0 0 4px' }}>
@@ -189,9 +215,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
               </div>
             </div>
           ) : isFinished ? (
-            /* Finished summary - replaces progress card */
             <div style={{ margin: '0 16px 12px', padding: '18px 20px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
-              {/* Header row */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
                 <div style={{
                   width:          36,
@@ -204,7 +228,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
                   justifyContent: 'center',
                   flexShrink:     0,
                 }}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52ff47" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52ff47" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="10"/>
                     <path d="m9 12 2 2 4-4"/>
                   </svg>
@@ -219,7 +243,6 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
                 </div>
               </div>
 
-              {/* Stats row */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div style={{ background: C.elevated, borderRadius: 12, padding: '12px 14px' }}>
                   <p style={{ fontFamily: F.ui, fontSize: 10, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: '0 0 4px' }}>
@@ -240,7 +263,6 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
               </div>
             </div>
           ) : isPending ? (
-            /* Pending - waiting for start line */
             <div style={{ margin: '0 16px 12px', padding: '18px 20px', textAlign: 'center' }}>
               <div style={{
                 display:        'inline-flex',
@@ -268,7 +290,6 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
               </p>
             </div>
           ) : (
-            /* Normal progress card */
             totalDist > 0 && (
               <div style={{ margin: '0px 16px 0px 16px', padding: '0px 16px', zIndex: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
