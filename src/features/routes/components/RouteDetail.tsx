@@ -140,8 +140,6 @@ export const RouteDetail = ({ route, onDelete, onShare, isDeleting }: Props) => 
       }}>
         <StatCell label="Distance" value={fmtDist(route.totalDistance, useMetric)} />
         <div style={{ width: 1, background: C.hairline, flexShrink: 0 }} />
-        <StatCell label="Gain" value={fmtElev(route.elevationGainMeters, useMetric)} />
-        <div style={{ width: 1, background: C.hairline, flexShrink: 0 }} />
         <StatCell label="Est min" value={`${estMin(route.totalDistance)}`} />
       </div>
 

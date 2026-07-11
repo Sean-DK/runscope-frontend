@@ -103,8 +103,6 @@ export const PastEventDetail = ({ event }: Props) => {
         <StatCell label="Distance" value={distCovered ? `${(distCovered / 1000).toFixed(1)} km` : '--'} />
         <div style={{ width: 1, background: C.hairline }} />
         <StatCell label="Avg pace" value={avgPace !== null ? fmtPace(avgPace) : '--'} />
-        <div style={{ width: 1, background: C.hairline }} />
-        <StatCell label="Gain" value={fmtElev(event.route.elevationGainMeters)} />
       </div>
 
       {/* Timeline */}

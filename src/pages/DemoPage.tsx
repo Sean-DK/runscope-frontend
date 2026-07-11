@@ -87,7 +87,6 @@ const DEMO_ROUTE = {
   id:            'demo-route',
   name:          'Grand Canyon Rim to Rim',
   totalDistance: TOTAL_DISTANCE,
-  elevationGainMeters: 1645,
   waypoints:     DEMO_WAYPOINTS,
   segments:      DEMO_SEGMENTS,
   createdAt:     new Date().toISOString(),
