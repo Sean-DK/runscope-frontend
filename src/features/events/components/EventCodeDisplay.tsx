@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { C, F } from '../../../shared/ds'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 interface EventCodeDisplayProps {
   eventCode: string
@@ -47,7 +48,10 @@ export const EventCodeDisplay = ({ eventCode, eventId }: EventCodeDisplayProps) 
       </div>
 
       <button
-        onClick={handleCopy}
+        onClick={() => {
+            hapticLight()
+            handleCopy()
+        }}
         style={{
           marginTop:    8,
           padding:      '9px 18px',

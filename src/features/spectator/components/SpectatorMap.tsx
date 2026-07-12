@@ -8,6 +8,7 @@ import { Route } from '../../routes/types'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { getOrderedRouteCoordinates, snapToRoute } from '../../routes/utils/routeGeometry'
 import { C } from '../../../shared/ds'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string
 const MAP_STYLE = 'mapbox://styles/seansc/cmr0nb8ey000001s48tlcheew'
@@ -221,7 +222,10 @@ export const SpectatorMap = () => {
 
       {/* Map mode toggle */}
       <button
-        onClick={() => setMapMode(mapMode === 'follow' ? 'overview' : 'follow')}
+        onClick={() => {
+            hapticLight()
+            setMapMode(mapMode === 'follow' ? 'overview' : 'follow')
+        }}
         style={{
           position:       'absolute',
           top:            64,

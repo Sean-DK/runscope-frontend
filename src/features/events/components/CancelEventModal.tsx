@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CancelReason, CANCEL_REASONS } from '../types'
+import { hapticLight, hapticMedium } from '../../../shared/utils/haptics'
 
 interface CancelEventModalProps {
   onConfirm: (reason: CancelReason) => void
@@ -57,7 +58,10 @@ export const CancelEventModal = ({
           {CANCEL_REASONS.map(({ value, label }) => (
             <button
               key={value}
-              onClick={() => setSelectedReason(value)}
+              onClick={() => {
+                hapticLight()
+                setSelectedReason(value)
+              }}
               style={{
                 padding: '10px 12px',
                 borderRadius: 8,
@@ -83,7 +87,10 @@ export const CancelEventModal = ({
           padding: '0 16px 16px',
         }}>
           <button
-            onClick={onDismiss}
+            onClick={() => {
+                hapticLight()
+                onDismiss()
+            }}
             disabled={isLoading}
             style={{
               flex: 1,
@@ -100,7 +107,12 @@ export const CancelEventModal = ({
             Keep Going
           </button>
           <button
-            onClick={() => selectedReason && onConfirm(selectedReason)}
+            onClick={() => {
+                if (selectedReason) {
+                    hapticMedium()
+                    onConfirm(selectedReason)
+                }
+            }}
             disabled={!selectedReason || isLoading}
             style={{
               flex: 1,

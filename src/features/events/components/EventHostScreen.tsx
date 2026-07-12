@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import { EventCodeDisplay } from './EventCodeDisplay'
 import { CancelEventModal } from './CancelEventModal'
+import { ConfirmModal } from '../../../shared/components/ConfirmModal'
 import { useEventHost } from '../hooks/useEventHost'
 import { useUnits } from '../../../shared/hooks/useUnits'
 import { CancelReason } from '../types'
 import { C, F, screenPad } from '../../../shared/ds'
+import { hapticHeavy, hapticMedium } from '../../../shared/utils/haptics'
 
 const MILE = 1609.344
 const KM   = 1000
@@ -34,6 +36,21 @@ const fmtPace = (spm: number | null, useMetric: boolean): string => {
   return `${m}:${String(s).padStart(2, '0')}${useMetric ? '/km' : '/mi'}`
 }
 
+// Haversine distance in meters between two [lng, lat] coordinates
+const haversineMeters = (
+  [lng1, lat1]: [number, number],
+  [lng2, lat2]: [number, number]
+): number => {
+  const R = 6371000
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 export const EventHostScreen = () => {
   const navigate = useNavigate()
   const { useMetric } = useUnits()
@@ -44,10 +61,12 @@ export const EventHostScreen = () => {
     elapsedSeconds,
     endEvent,
     cancelEvent,
+    manualStartEvent,
   } = useEventHost()
 
-  const [showCancelModal, setShowCancelModal] = useState(false)
-  const [displaySeconds, setDisplaySeconds]   = useState(0)
+  const [showCancelModal, setShowCancelModal]         = useState(false)
+  const [showManualStartConfirm, setShowManualStartConfirm] = useState(false)
+  const [displaySeconds, setDisplaySeconds]           = useState(0)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const isNative = Capacitor.isNativePlatform()
@@ -77,6 +96,11 @@ export const EventHostScreen = () => {
     navigate('/')
   }
 
+  const handleManualStart = async () => {
+    setShowManualStartConfirm(false)
+    await manualStartEvent()
+  }
+
   if (!activeEvent) return null
 
   const isActive   = activeEvent.status === 'Active'
@@ -87,6 +111,13 @@ export const EventHostScreen = () => {
   const lastLocation = activeEvent.lastLocation
   const distValue    = fmtDist(lastLocation?.distanceFromStart ?? null, useMetric)
   const paceValue    = fmtPace(lastLocation?.currentPaceSecondsPerMile ?? null, useMetric)
+
+  // Distance from current position to the start waypoint — shown while pending
+  const startCoords = activeEvent.route.waypoints[0]?.coordinates
+  const distToStart = isPending && lastLocation && startCoords
+    ? haversineMeters(lastLocation.coordinates, startCoords)
+    : null
+  const distToStartValue = fmtDist(distToStart, useMetric)
 
   return (
     <div style={{
@@ -143,7 +174,7 @@ export const EventHostScreen = () => {
         </div>
       )}
 
-      {/* Pending hint */}
+      {/* Pending hint + distance to start */}
       {isPending && (
         <div style={{
           background:   C.surface,
@@ -153,9 +184,19 @@ export const EventHostScreen = () => {
           textAlign:    'center',
           width:        '100%',
         }}>
-          <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary, lineHeight: 1.55, margin: 0 }}>
+          <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary, lineHeight: 1.55, margin: '0 0 12px' }}>
             Head to the start line. Your timer starts automatically when you cross it.
           </p>
+          {distToStart !== null && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+              <span style={{ fontFamily: F.display, fontSize: 28, fontWeight: 700, color: C.volt, letterSpacing: '-.01em' }}>
+                {distToStartValue}
+              </span>
+              <span style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.13em', textTransform: 'uppercase', color: C.textTertiary }}>
+                to start line
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -223,7 +264,10 @@ export const EventHostScreen = () => {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
         {isFinished && (
           <button
-            onClick={handleEnd}
+            onClick={() => {
+                hapticHeavy()
+                handleEnd()
+            }}
             disabled={isEnding}
             style={{
               padding:      '15px',
@@ -242,9 +286,35 @@ export const EventHostScreen = () => {
           </button>
         )}
 
+        {isPending && (
+          <button
+            onClick={() => {
+                hapticMedium()
+                setShowManualStartConfirm(true)
+            }}
+            style={{
+              padding:      '14px',
+              borderRadius: 16,
+              border:       `1.5px solid ${C.volt}`,
+              background:   'rgba(200,249,78,.08)',
+              color:        C.volt,
+              fontFamily:   F.ui,
+              fontSize:     15,
+              fontWeight:   700,
+              cursor:       'pointer',
+              width:        '100%',
+            }}
+          >
+            Start manually
+          </button>
+        )}
+
         {canCancel && (
           <button
-            onClick={() => setShowCancelModal(true)}
+            onClick={() => {
+                hapticMedium()
+                setShowCancelModal(true)
+            }}
             disabled={isEnding}
             style={{
               padding:      '14px',
@@ -269,6 +339,16 @@ export const EventHostScreen = () => {
           onConfirm={handleCancel}
           onDismiss={() => setShowCancelModal(false)}
           isLoading={isEnding}
+        />
+      )}
+
+      {showManualStartConfirm && (
+        <ConfirmModal
+          title="Start race manually?"
+          message="This will start your race timer right now, even though you haven't crossed the start line. Only do this if the automatic start didn't trigger."
+          confirmLabel="Start now"
+          onConfirm={handleManualStart}
+          onCancel={() => setShowManualStartConfirm(false)}
         />
       )}
     </div>

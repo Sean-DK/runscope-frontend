@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { RaceEvent } from '../types'
 import { C, F, screenPad, btnVolt } from '../../../shared/ds'
 import { useUnits } from '../../../shared/hooks/useUnits'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 const fmtTime = (startedAt: string, finishedAt: string): string => {
   const s = Math.floor((new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000)
@@ -62,7 +63,12 @@ export const PastEventList = ({ events, isLoading}: PastEventListProps) => {
     return (
       <div style={{ ...centerStyle, gap: 16 }}>
         <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary }}>No past events yet.</p>
-        <button onClick={() => navigate('/routes')} style={{ ...btnVolt, width: 'auto', padding: '12px 24px' }}>
+        <button onClick={() => {
+            hapticLight()
+            navigate('/routes')
+          }}
+          style={{ ...btnVolt, width: 'auto', padding: '12px 24px' }}
+        >
           Start your first race
         </button>
       </div>
@@ -83,7 +89,10 @@ export const PastEventList = ({ events, isLoading}: PastEventListProps) => {
               key={event.id}
               event={event}
               isLast={i === evts.length - 1}
-              onClick={() => navigate(`/events/past/${event.id}`)}
+              onClick={() => {
+                hapticLight()
+                navigate(`/events/past/${event.id}`)
+              }}
             />
           ))}
         </div>

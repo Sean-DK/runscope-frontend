@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { PastEventDetail } from '../features/events/components/PastEventDetail'
 import { eventsApi } from '../features/events/api'
 import { RaceEvent } from '../features/events/types'
+import { hapticLight } from '../shared/utils/haptics'
 
 export const PastEventDetailPage = () => {
   const { id } = useParams<{ id: string }>()
@@ -33,7 +34,11 @@ export const PastEventDetailPage = () => {
         <p style={{ color: '#fca5a5', marginBottom: 16 }}>
           {error ?? 'Event not found.'}
         </p>
-        <button onClick={() => navigate('/events/past')} style={backButtonStyle}>
+        <button onClick={() => {
+            hapticLight()
+            navigate('/events/past')
+         }}
+         style={backButtonStyle}>
           Back to Past Events
         </button>
       </div>

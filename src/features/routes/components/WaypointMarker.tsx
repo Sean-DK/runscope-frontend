@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { Marker } from 'react-map-gl/mapbox'
 import { Waypoint } from '../types'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 interface WaypointMarkerProps {
   waypoint: Waypoint
@@ -52,7 +53,10 @@ export const WaypointMarker = ({
       draggable
       onDragStart={() => { dragStarted.current = true }}
       onDragEnd={handleDragEnd}
-      onClick={handleClick}
+      onClick={() => {
+        hapticLight()
+        handleClick()
+      }}
     >
       <div
         style={{

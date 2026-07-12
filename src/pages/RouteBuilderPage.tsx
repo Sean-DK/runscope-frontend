@@ -8,6 +8,7 @@ import { ConfirmModal } from '../shared/components/ConfirmModal'
 import { useUnits } from '../shared/hooks/useUnits'
 import { routesApi } from '../features/routes/api'
 import { C, F } from '../shared/ds'
+import { hapticLight } from '../shared/utils/haptics'
 
 const mapOverlayBtn: React.CSSProperties = {
   width:           40,
@@ -111,7 +112,10 @@ export const RouteBuilderPage = () => {
           position: 'absolute', top: 14, left: 14, zIndex: 30,
           display: 'flex', gap: 8, alignItems: 'center',
         }}>
-          <button onClick={handleCancel} style={mapOverlayBtn}>
+          <button onClick={() => {
+            hapticLight()
+            handleCancel()
+          }} style={mapOverlayBtn}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.textPrimary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="15 18 9 12 15 6" />
             </svg>

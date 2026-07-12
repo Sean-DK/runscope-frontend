@@ -2,6 +2,7 @@ import { useSpectatorStore } from '../store/spectatorStore'
 import { C, F, screenPad } from '../../../shared/ds'
 import { CANCEL_REASONS } from '../../events/types'
 import { useState, useEffect, useRef } from 'react'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 const MILE = 1609.344
 const KM   = 1000
@@ -156,7 +157,10 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
         borderBottom:   'none',
       }}>
         <div
-          onClick={() => setDrawerOpen(!drawerOpen)}
+          onClick={() => {
+            hapticLight()
+            setDrawerOpen(!drawerOpen)
+          }}
           style={{ padding: '12px 20px 0px', cursor: 'pointer' }}
         >
           {/* Handle pill */}

@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useJoinEvent } from '../features/spectator/hooks/useJoinEvent'
 import { C, F, screenPad } from '../shared/ds'
 import { useRef, useState } from 'react'
+import { hapticLight, hapticMedium } from '../shared/utils/haptics'
 
 const MAX = 6
 
@@ -34,7 +35,10 @@ export const JoinEventPage = () => {
       {/* Back row */}
       <div style={{ paddingTop: 16 }}>
         <button
-          onClick={() => navigate('/')}
+          onClick={() => {
+            hapticLight()
+            navigate('/')
+          }}
           style={{ background: 'none', border: 'none', color: C.textSecondary, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: F.ui, fontSize: 14, padding: '4px 0' }}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.textSecondary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -142,7 +146,10 @@ export const JoinEventPage = () => {
       {/* Join button */}
       <div style={{ marginBottom: 12 }}>
         <button
-          onClick={handleJoin}
+          onClick={() => {
+            hapticMedium()
+            handleJoin()
+          }}
           disabled={!ready || isJoining}
           style={{
             width:        '100%',

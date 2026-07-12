@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useRouteBuilder } from '../hooks/useRouteBuilder'
 import { useNavigate } from 'react-router-dom'
 import { C, F } from '../../../shared/ds'
+import { hapticLight, hapticMedium } from '../../../shared/utils/haptics'
 
 const fmtDist = (m: number, metric: boolean) =>
   metric ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`
@@ -43,7 +44,12 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
         <span style={{ fontFamily: F.ui, fontSize: 13, fontWeight: 700, color: C.textSecondary }}>
           Building route
         </span>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', color: C.textTertiary, fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: 2 }}>
+        <button onClick={() => {
+            hapticLight()
+            onClose()
+          }}
+          style={{ background: 'none', border: 'none', color: C.textTertiary, fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: 2 }}
+        >
           ✕
         </button>
       </div>
@@ -117,7 +123,10 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
               </div>
               {/* Label row */}
               <div
-                onClick={() => setSelectedWaypoint(isSel ? null : wp.id)}
+                onClick={() => {
+                    hapticLight()
+                    setSelectedWaypoint(isSel ? null : wp.id)
+                }}
                 style={{
                   flex:           1,
                   display:        'flex',
@@ -135,7 +144,7 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
                   {label}
                 </span>
                 <button
-                  onClick={(e) => { e.stopPropagation(); handleRemoveWaypoint(wp.id) }}
+                  onClick={(e) => { e.stopPropagation(); hapticLight(); handleRemoveWaypoint(wp.id) }}
                   style={{ background: 'none', border: 'none', color: C.textTertiary, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}
                 >
                   ×
@@ -151,7 +160,11 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
         <input ref={fileInputRef} type="file" accept=".gpx,.kml" style={{ display: 'none' }}
           onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }}
         />
-        <button onClick={() => fileInputRef.current?.click()} style={secondaryBtn}>
+        <button onClick={() => {
+            hapticLight()
+            fileInputRef.current?.click()
+          }}
+          style={secondaryBtn}>
           Import GPX / KML
         </button>
       </div>
@@ -166,7 +179,7 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
       {/* Actions - fixed at bottom */}
       <div style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
         <button
-          onClick={async () => { const ok = await handleSave(); if (ok) navigate('/routes') }}
+          onClick={async () => { hapticMedium(); const ok = await handleSave(); if (ok) navigate('/routes') }}
           disabled={isSaving || !isDirty}
           style={{
             padding:      '14px',
@@ -182,12 +195,18 @@ export const RouteBuilderSidebar = ({ useMetric = false, onClose, onCancel }: Pr
         >
           {isSaving ? 'Saving...' : 'Save route'}
         </button>
-        <button onClick={onCancel} disabled={isSaving} style={secondaryBtn}>
+        <button onClick={() => {
+            hapticLight()
+            onCancel()
+          }}
+          disabled={isSaving}
+          style={secondaryBtn}
+        >
           Cancel
         </button>
         {isEditing && (
           <button
-            onClick={async () => { await handleDelete(); onClose() }}
+            onClick={async () => { hapticLight(); await handleDelete(); onClose() }}
             disabled={isSaving}
             style={{ ...secondaryBtn, borderColor: 'rgba(255,82,71,.3)', color: C.red }}
           >

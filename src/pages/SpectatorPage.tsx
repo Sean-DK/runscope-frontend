@@ -6,7 +6,6 @@ import { SpectatorMap } from '../features/spectator/components/SpectatorMap'
 import { spectatorApi } from '../features/spectator/api'
 import { C, F } from '../shared/ds'
 import { SpectatorStats } from '../features/spectator/components/SpectatorStats'
-import { useUnits } from '../shared/hooks/useUnits'
 
 // Flattened path used to simulate the racer moving along the dummy route in dev mode
 const DEV_ROUTE_PATH: [number, number][] = [
@@ -22,7 +21,7 @@ export const SpectatorPage = () => {
   const [searchParams] = useSearchParams()
   const navigate  = useNavigate()
   const { event, error, setEvent, setError, clearSpectator, connectionStatus, applyLocationUpdate, setConnectionStatus } = useSpectatorStore()
-  const { useMetric } = useUnits()
+  const useMetric = searchParams.get('units') === 'kilometers'
   const devSimulationRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useSpectatorSignalR(event ? id ?? null : null)

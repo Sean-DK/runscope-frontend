@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { RaceEvent, CANCEL_REASONS } from '../types'
 import { C, F, screenPad } from '../../../shared/ds'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
@@ -24,11 +25,6 @@ const fmtPace = (spm: number): string => {
   return `${m}:${String(s).padStart(2, '0')} /km`
 }
 
-const fmtElev = (meters: number | null): string => {
-  if (meters === null) return '--'
-  return `${Math.round(meters)}m`
-}
-
 interface Props { event: RaceEvent }
 
 export const PastEventDetail = ({ event }: Props) => {
@@ -50,7 +46,10 @@ export const PastEventDetail = ({ event }: Props) => {
       {/* Back row */}
       <div style={{ padding: `16px ${screenPad}px 0`, flexShrink: 0 }}>
         <button
-          onClick={() => navigate('/events/past')}
+          onClick={() => {
+            hapticLight()
+            navigate('/events/past')
+          }}
           style={{ background: 'none', border: 'none', color: C.textSecondary, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: F.ui, fontSize: 14, padding: '4px 0' }}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.textSecondary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

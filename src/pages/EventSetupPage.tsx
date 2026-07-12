@@ -6,6 +6,7 @@ import { routesApi } from '../features/routes/api'
 import { Route } from '../features/routes/types'
 import { fetchClient } from '../shared/utils/fetchClient'
 import { C, F, screenPad } from '../shared/ds'
+import { hapticHeavy, hapticLight, hapticMedium } from '../shared/utils/haptics'
 
 const formatDistance = (meters: number, useMetric: boolean): string =>
   useMetric
@@ -55,7 +56,12 @@ const StepShell = ({
     overflowY:     'auto',
   }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      <button onClick={onBack} style={{ background: 'none', border: 'none', color: C.textSecondary, cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}>
+      <button onClick={() => {
+          hapticLight()
+          onBack()
+        }}
+        style={{ background: 'none', border: 'none', color: C.textSecondary, cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
+      >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.textSecondary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="15 18 9 12 15 6" />
         </svg>
@@ -91,6 +97,7 @@ const TimeKeypad = ({
           <button
             key={ki}
             onClick={() => {
+              hapticLight()
               if (k === 'del') onBack()
               else if (k !== '') onPush(Number(k))
             }}
@@ -184,7 +191,10 @@ const PrChips = ({
         return (
           <button
             key={key}
-            onClick={() => onSelect(pr.timeSeconds)}
+            onClick={() => {
+                hapticLight()
+                onSelect(pr.timeSeconds)
+            }}
             style={{
               padding:       '8px 14px',
               borderRadius:  100,
@@ -261,7 +271,10 @@ const TargetTimeStep = ({
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
         <button
-          onClick={() => onNext(isValid ? totalSeconds : null)}
+          onClick={() => {
+            hapticMedium()
+            onNext(isValid ? totalSeconds : null)
+          }}
           style={{
             padding:      '15px',
             borderRadius: 14,
@@ -277,7 +290,11 @@ const TargetTimeStep = ({
           {isValid ? 'Next' : 'Skip'}
         </button>
         {isValid && (
-          <button onClick={onSkip} style={{ padding: '12px', borderRadius: 14, border: 'none', background: 'none', color: C.textTertiary, fontFamily: F.ui, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+          <button onClick={() => {
+            hapticLight()
+            onSkip()
+          }}
+          style={{ padding: '12px', borderRadius: 14, border: 'none', background: 'none', color: C.textTertiary, fontFamily: F.ui, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Continue without a target
           </button>
         )}
@@ -320,7 +337,10 @@ const PrStep = ({
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
         <button
-          onClick={() => onNext(selected)}
+          onClick={() => {
+            hapticMedium()
+            onNext(selected)
+          }}
           style={{
             padding:      '15px',
             borderRadius: 14,
@@ -336,7 +356,11 @@ const PrStep = ({
           {selected !== null ? 'Next' : 'Skip'}
         </button>
         {selected !== null && (
-          <button onClick={onSkip} style={{ padding: '12px', borderRadius: 14, border: 'none', background: 'none', color: C.textTertiary, fontFamily: F.ui, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+          <button onClick={() => {
+            hapticLight()
+            onSkip()
+           }}
+           style={{ padding: '12px', borderRadius: 14, border: 'none', background: 'none', color: C.textTertiary, fontFamily: F.ui, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Continue without sharing a PR
           </button>
         )}
@@ -387,7 +411,10 @@ const ConfirmStep = ({
 
     <div style={{ marginTop: 'auto' }}>
       <button
-        onClick={onStart}
+        onClick={() => {
+            hapticHeavy()
+            onStart()
+        }}
         disabled={isStarting}
         style={{
           width:        '100%',
@@ -468,7 +495,11 @@ export const EventSetupPage = () => {
     return (
       <div style={centerStyle}>
         <p style={{ fontFamily: F.ui, color: C.red, marginBottom: 16 }}>{loadError ?? 'Route not found.'}</p>
-        <button onClick={() => navigate('/routes')} style={{ padding: '10px 20px', borderRadius: 10, border: `1px solid ${C.hairline}`, background: C.elevated, color: C.textSecondary, fontFamily: F.ui, cursor: 'pointer' }}>
+        <button onClick={() => {
+            hapticLight()
+            navigate('/routes')
+        }}
+        style={{ padding: '10px 20px', borderRadius: 10, border: `1px solid ${C.hairline}`, background: C.elevated, color: C.textSecondary, fontFamily: F.ui, cursor: 'pointer' }}>
           Back to Routes
         </button>
       </div>
@@ -521,7 +552,10 @@ export const EventSetupPage = () => {
       {/* Back + title */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button
-          onClick={() => navigate(`/routes/${routeId}`)}
+          onClick={() => {
+            hapticMedium()
+            navigate(`/routes/${routeId}`)
+          }}
           style={{ background: 'none', border: 'none', color: C.textSecondary, cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.textSecondary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -556,7 +590,10 @@ export const EventSetupPage = () => {
       {/* Actions */}
       <div style={{ marginTop: 'auto' }}>
         <button
-          onClick={() => setStep('target')}
+          onClick={() => {
+            hapticMedium()
+            setStep('target')
+          }}
           style={{ width: '100%', padding: '16px', borderRadius: 14, border: 'none', background: C.volt, color: C.base, fontFamily: F.ui, fontWeight: 700, fontSize: 16, cursor: 'pointer' }}
         >
           Next

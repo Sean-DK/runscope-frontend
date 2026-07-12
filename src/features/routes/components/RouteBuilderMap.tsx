@@ -5,6 +5,7 @@ import { useRouteBuilder } from '../hooks/useRouteBuilder'
 import { WaypointMarker } from './WaypointMarker'
 import { getOrderedRouteCoordinates } from '../utils/routeGeometry'
 import 'mapbox-gl/dist/mapbox-gl.css'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string
 
@@ -50,6 +51,7 @@ export const RouteBuilderMap = () => {
 
   const handleClick = useCallback((e: MapMouseEvent) => {
     if ((e.originalEvent.target as HTMLElement).closest('.mapboxgl-marker')) return
+    hapticLight()
     handleMapClick([e.lngLat.lng, e.lngLat.lat])
   }, [handleMapClick])
 

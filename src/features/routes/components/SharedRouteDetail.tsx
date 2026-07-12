@@ -6,6 +6,7 @@ import { Route } from '../types'
 import { routesApi } from '../api'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { getOrderedRouteCoordinates } from '../utils/routeGeometry'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string
 
@@ -135,7 +136,10 @@ export const SharedRouteDetail = ({ route, isSignedIn }: SharedRouteDetailProps)
       {/* Save action */}
       <div style={{ padding: '20px 16px', flexShrink: 0 }}>
         <button
-          onClick={handleSave}
+          onClick={() => {
+            hapticLight()
+            handleSave()
+          }}
           disabled={isSaving || saved}
           style={{
             width: '100%',
@@ -161,7 +165,10 @@ export const SharedRouteDetail = ({ route, isSignedIn }: SharedRouteDetailProps)
             color: '#64748b',
           }}>
             <span
-              onClick={() => navigate('/sign-in')}
+              onClick={() => {
+                hapticLight()
+                navigate('/sign-in')
+              }}
               style={{ color: '#3b82f6', cursor: 'pointer', textDecoration: 'underline' }}
             >
               Sign in

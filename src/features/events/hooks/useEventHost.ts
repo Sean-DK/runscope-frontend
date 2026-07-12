@@ -6,6 +6,8 @@ import { useOfflineBuffer } from './useOfflineBuffer'
 import { eventsApi } from '../api'
 import { CancelReason, EventLocation } from '../types'
 import { getOrderedRouteCoordinates, projectDistanceAlongRoute } from '../../routes/utils/routeGeometry'
+import { Capacitor } from '@capacitor/core'
+import { Haptics } from '@capacitor/haptics'
 
 const MILE_IN_METERS = 1609.344
 const FINISH_DISTANCE_THRESHOLD = 0.98
@@ -37,6 +39,22 @@ export const useEventHost = () => {
     paceHistoryRef.current  = []
   }
 
+  const triggerStartFeedback = async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await Haptics.vibrate({ duration: 1000 })
+        await new Promise((r) => setTimeout(r, 200))
+        await Haptics.vibrate({ duration: 1000 })
+        await new Promise((r) => setTimeout(r, 200))
+        await Haptics.vibrate({ duration: 1000 })
+      } catch (err) {
+        console.error('Haptics failed:', err)
+      }
+    } else {
+      if ('vibrate' in navigator) navigator.vibrate([1000, 200, 1000, 200, 1000])
+    }
+  }
+
   const startGeofence = useGeofence({
     center:       startLineCoords ?? [0, 0],
     radiusMeters: 10,
@@ -46,7 +64,7 @@ export const useEventHost = () => {
       store.setStartedAt(timestamp)
       store.setHasTriggeredStartLine(true)
       resetDistanceTracking()
-      if ('vibrate' in navigator) navigator.vibrate([200, 100, 200])
+      triggerStartFeedback()
       eventsApi.updateStatus(store.activeEvent.id, 'Active', { startedAt: timestamp })
     }, [store]),
   })
@@ -66,10 +84,19 @@ export const useEventHost = () => {
       const timestamp = new Date().toISOString()
       store.setFinishedAt(timestamp)
       store.setHasTriggeredFinishLine(true)
-      if ('vibrate' in navigator) navigator.vibrate([300, 100, 300, 100, 500])
       eventsApi.updateStatus(store.activeEvent.id, 'Finished', { finishedAt: timestamp })
     }, [store]),
   })
+
+  const manualStartEvent = useCallback(async () => {
+    if (!store.activeEvent || store.hasTriggeredStartLine) return
+    const timestamp = new Date().toISOString()
+    store.setStartedAt(timestamp)
+    store.setHasTriggeredStartLine(true)
+    resetDistanceTracking()
+    triggerStartFeedback()
+    await eventsApi.updateStatus(store.activeEvent.id, 'Active', { startedAt: timestamp })
+  }, [store])
 
   const handlePosition = useCallback(async (coords: GeolocationCoordinates) => {
     const { activeEvent } = store
@@ -233,5 +260,6 @@ export const useEventHost = () => {
     startEvent,
     endEvent,
     cancelEvent,
+    manualStartEvent,
   }
 }

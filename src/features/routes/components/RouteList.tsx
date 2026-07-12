@@ -5,6 +5,7 @@ import { useUnits } from '../../../shared/hooks/useUnits'
 import { routesApi } from '../api'
 import { Route } from '../types'
 import { C, F, screenPad, btnVolt } from '../../../shared/ds'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 const formatDistance = (meters: number, useMetric: boolean): string => {
   if (useMetric) return `${(meters / 1000).toFixed(1)} km`
@@ -77,7 +78,12 @@ export const RouteList = ({ query = '' }: { query?: string }) => {
     return (
       <div style={{ ...centerStyle, gap: 16 }}>
         <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary }}>No routes yet.</p>
-        <button onClick={() => navigate('/route-builder')} style={{ ...btnVolt, width: 'auto', padding: '12px 24px' }}>
+        <button onClick={() => {
+            hapticLight()
+            navigate('/route-builder')
+          }}
+          style={{ ...btnVolt, width: 'auto', padding: '12px 24px' }}
+        >
           Create your first route
         </button>
       </div>
@@ -102,7 +108,10 @@ export const RouteList = ({ query = '' }: { query?: string }) => {
           route={route}
           isLast={i === filtered.length - 1}
           useMetric={useMetric}
-          onClick={() => navigate(`/routes/${route.id}`)}
+          onClick={() => {
+            hapticLight()
+            navigate(`/routes/${route.id}`)
+          }}
         />
       ))}
     </div>

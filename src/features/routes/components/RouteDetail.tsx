@@ -7,20 +7,12 @@ import { useUnits } from '../../../shared/hooks/useUnits'
 import { C, F } from '../../../shared/ds'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { getOrderedRouteCoordinates } from '../utils/routeGeometry'
+import { hapticLight } from '../../../shared/utils/haptics'
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string
 
 const fmtDist = (m: number, metric: boolean) =>
   metric ? `${(m / 1000).toFixed(1)} km` : `${(m / 1609.344).toFixed(1)} mi`
-
-const fmtElev = (meters: number | null, useMetric: boolean): string => {
-  if (meters === null) return '--'
-  if (useMetric) {
-    return `${Math.round(meters)}m`
-  }
-  const feet = meters * 3.28084
-  return `${Math.round(feet)}ft`
-}
 
 const estMin = (m: number) => Math.round(m / 1000 * 6)
 
@@ -93,7 +85,7 @@ export const RouteDetail = ({ route, onDelete, onShare, isDeleting }: Props) => 
 
         {/* Back button */}
         <div style={{ position: 'absolute', top: 14, left: 14, zIndex: 10 }}>
-          <button onClick={() => navigate('/routes')} style={mapOverlayBtn}>
+          <button onClick={() => { hapticLight(); navigate('/routes')}} style={mapOverlayBtn}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.textPrimary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="15 18 9 12 15 6" />
             </svg>
@@ -102,7 +94,7 @@ export const RouteDetail = ({ route, onDelete, onShare, isDeleting }: Props) => 
 
         {/* Share button */}
         <div style={{ position: 'absolute', top: 14, right: 14, zIndex: 10 }}>
-          <button onClick={onShare} style={mapOverlayBtn}>
+          <button onClick={() => { hapticLight(); onShare()}} style={mapOverlayBtn}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={C.textPrimary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
               <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
@@ -149,7 +141,10 @@ export const RouteDetail = ({ route, onDelete, onShare, isDeleting }: Props) => 
       {/* CTAs */}
       <div style={{ padding: '16px 22px 28px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <button
-          onClick={() => navigate(`/events/new?routeId=${route.id}`)}
+          onClick={() => {
+            hapticLight()
+            navigate(`/events/new?routeId=${route.id}`)
+          }}
           style={{
             display:        'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
             width:          '100%', padding: '15px', borderRadius: 16,
@@ -162,11 +157,22 @@ export const RouteDetail = ({ route, onDelete, onShare, isDeleting }: Props) => 
         </button>
 
         <div style={{ display: 'flex', gap: 10 }}>
-          <SecondaryBtn onClick={() => navigate(`/route-builder?edit=${route.id}`)}>
+          <SecondaryBtn onClick={() => {
+            hapticLight()
+            navigate(`/route-builder?edit=${route.id}`)
+          }}>
             Edit route
           </SecondaryBtn>
-          <SecondaryBtn onClick={onShare}>Share link</SecondaryBtn>
-          <SecondaryBtn onClick={onDelete} danger disabled={isDeleting}>
+          <SecondaryBtn onClick={() => {
+            hapticLight()
+            onShare
+          }}>
+            Share link
+          </SecondaryBtn>
+          <SecondaryBtn onClick={() => {
+            hapticLight()
+            onDelete()
+          }} danger disabled={isDeleting}>
             {isDeleting ? '...' : 'Delete'}
           </SecondaryBtn>
         </div>

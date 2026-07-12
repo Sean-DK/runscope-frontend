@@ -22,6 +22,7 @@ import { PastEventDetailPage } from './pages/PastEventDetailPage'
 import { YouPage } from './pages/YouPage'
 import { Browser } from '@capacitor/browser'
 import { DemoPage } from './pages/DemoPage'
+import { HapticsTestPage } from './pages/HapticsTestPage'
 
 const AppRoutes = () => {
   const navigate = useNavigate()
@@ -67,6 +68,7 @@ const AppRoutes = () => {
       <Route path="/events/:id/watch" element={<SpectatorPage />} />
       <Route path="/routes/shared/:id" element={<SharedRoutePage />} />
       <Route path="/demo" element={<DemoPage />} />
+      <Route path="/haptics-test" element={<HapticsTestPage />} />
 
       {/* Authenticated routes - AppLayout provides AuthGuard + AppHeader */}
       <Route path="/you" element={<AppLayout><YouPage /></AppLayout>} />

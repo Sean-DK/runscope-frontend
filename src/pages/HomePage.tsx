@@ -7,6 +7,7 @@ import { AppHeader } from '../shared/components/AppHeader'
 import { TabBar } from '../shared/components/TabBar'
 import { C, F, screenPad } from '../shared/ds'
 import { StatCard } from '../shared/components/StatCard'
+import { hapticLight } from '../shared/utils/haptics'
 
 // ──────────────────────────────────────────────────────────
 // Loading screen
@@ -86,7 +87,10 @@ const SignedOutHome = () => {
           subtitle="Create routes, host events, and share your progress in real time."
           primary
           icon={<CircularArrowIcon color={C.base} />}
-          onClick={() => navigate('/sign-in')}
+          onClick={() => {
+            hapticLight()
+            navigate('/sign-in')
+          }}
         />
         <ChoiceCard
           eyebrow="For spectators"
@@ -94,13 +98,19 @@ const SignedOutHome = () => {
           subtitle="Follow a racer live with a 6-digit event code."
           primary={false}
           icon={<ArrowIcon color={C.volt} />}
-          onClick={() => navigate('/join')}
+          onClick={() => {
+            hapticLight()
+            navigate('/join')
+          }}
         />
 
         <p style={{ textAlign: 'center', fontFamily: F.ui, fontSize: 13, color: C.textTertiary, margin: '8px 0 0' }}>
           Already have an account?{' '}
           <span
-            onClick={() => navigate('/sign-in')}
+            onClick={() => {
+                hapticLight()
+                navigate('/sign-in')
+            }}
             style={{ color: C.volt, fontWeight: 600, cursor: 'pointer' }}
           >
             Sign in
@@ -178,7 +188,10 @@ const SignedInHome = () => {
       <div style={{ padding: `20px ${screenPad}px`, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {/* Start a race CTA */}
         <button
-          onClick={() => navigate('/routes')}
+          onClick={() => {
+            hapticLight()
+            navigate('/routes')
+          }}
           style={{
             display:        'flex',
             alignItems:     'center',
@@ -206,19 +219,28 @@ const SignedInHome = () => {
             label="Routes"
             value={routeCount}
             icon={<RouteIcon />}
-            onClick={() => navigate('/routes')}
+            onClick={() => {
+                hapticLight()
+                navigate('/routes')
+            }}
           />
           <StatCard
             label="Past events"
             value={eventCount}
             icon={<EventIcon />}
-            onClick={() => navigate('/events/past')}
+            onClick={() => {
+                hapticLight()
+                navigate('/events/past')
+            }}
           />
         </div>
 
         {/* Join an event */}
         <button
-          onClick={() => navigate('/join')}
+          onClick={() => {
+            hapticLight()
+            navigate('/join')
+          }}
           style={{
             display:        'flex',
             alignItems:     'center',
