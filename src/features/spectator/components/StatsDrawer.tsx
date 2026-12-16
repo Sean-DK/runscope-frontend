@@ -71,7 +71,7 @@ export const StatsDrawer = ({
   const rawIsFinished = event.status === 'Finished' || event.status === 'Ended'
 
   // Delay flipping to the "finished" summary card by a moment after
-  // the event actually finishes — gives the racer dot/progress bar a
+  // the event actually finishes - gives the racer dot/progress bar a
   // moment to visually reach the finish line before the UI switches over.
   // Already-finished events (e.g. opening the page later) show it straight away.
   const [isFinishedDelayed, setIsFinishedDelayed] = useState(rawIsFinished)

@@ -48,29 +48,39 @@ const getRouteBounds = (
   ]
 }
 
+// Split the route at the runner's position. `floor` is the furthest index
+// they've already reached, so on loop or out-and-back courses the split can't
+// jump back to an earlier pass of the same spot.
 const splitRouteAtPosition = (
   coords: [number, number][],
-  racerPosition: [number, number] | null
-): { traversed: [number, number][]; remaining: [number, number][] } => {
-  if (!racerPosition) return { traversed: [], remaining: coords }
-  if (coords.length === 0) return { traversed: [], remaining: coords }
+  racerPosition: [number, number] | null,
+  floor: number,
+): { traversed: [number, number][]; remaining: [number, number][]; closestIndex: number } => {
+  if (!racerPosition || coords.length === 0) return { traversed: [], remaining: coords, closestIndex: floor }
 
-  let closestIndex = 0
-  let closestDist = Infinity
+  // Small lookback tolerance to absorb minor GPS jitter right at the
+  // boundary, without allowing a full jump back across a loop
+  const LOOKBACK = 5
+  const startSearch = Math.max(0, floor - LOOKBACK)
 
-  coords.forEach(([lng, lat], i) => {
+  let closestIndex = startSearch
+  let closestDist  = Infinity
+
+  for (let i = startSearch; i < coords.length; i++) {
+    const [lng, lat] = coords[i]
     const dLng = lng - racerPosition[0]
     const dLat = lat - racerPosition[1]
     const dist = dLng * dLng + dLat * dLat
     if (dist < closestDist) {
-      closestDist = dist
+      closestDist  = dist
       closestIndex = i
     }
-  })
+  }
 
   return {
     traversed: coords.slice(0, closestIndex + 1),
     remaining: coords.slice(closestIndex),
+    closestIndex,
   }
 }
 
@@ -88,6 +98,8 @@ export const RaceMap = ({
 }: RaceMapProps) => {
   const mapRef = useRef<MapRef>(null)
   const hasInitiallyFollowed = useRef(false)
+  const maxTraversedIndexRef = useRef(0)
+  const traversedForIdRef    = useRef<string | null>(null)
 
   const allCoords = useMemo(() => getOrderedRouteCoordinates(route), [route])
 
@@ -106,9 +118,20 @@ export const RaceMap = ({
 
   const bottomPadding = (drawerOpen ? 510 : 220) + extraBottomPad
 
-  const { traversed, remaining } = trimTraversed && selected && selected.distanceFromStart !== null && selected.status !== 'Pending'
-    ? splitRouteAtPosition(allCoords, followPosition)
-    : { traversed: [], remaining: allCoords }
+  // Progress floor belongs to one runner - start over when that changes
+  if (traversedForIdRef.current !== selectedId) {
+    traversedForIdRef.current  = selectedId
+    maxTraversedIndexRef.current = 0
+  }
+
+  let traversed: [number, number][] = []
+  let remaining: [number, number][] = allCoords
+  if (trimTraversed && selected && selected.distanceFromStart !== null && selected.status !== 'Pending') {
+    const split = splitRouteAtPosition(allCoords, followPosition, maxTraversedIndexRef.current)
+    traversed = split.traversed
+    remaining = split.remaining
+    maxTraversedIndexRef.current = Math.max(maxTraversedIndexRef.current, split.closestIndex)
+  }
 
   const traversedGeoJson: Feature<LineString> = {
     type: 'Feature',
@@ -171,20 +194,19 @@ export const RaceMap = ({
         mapStyle={MAP_STYLE}
         onLoad={handleMapLoad}
       >
-        {/* Traversed portion - muted gray, behind us */}
-        {/* Disabled for now but leaving the code here for the future */}
-        {false && traversed.length > 1 && (
+        {/* Traversed portion - faded volt, behind us */}
+        {traversed.length > 1 && (
           <Source id="route-traversed" type="geojson" data={traversedGeoJson}>
             <Layer
               id="route-traversed-outline"
               type="line"
-              paint={{ 'line-color': '#1a1b1e', 'line-width': 6, 'line-opacity': 0.6, 'line-emissive-strength': 1 }}
+              paint={{ 'line-color': '#7a9e2e', 'line-width': 6, 'line-opacity': 0.17, 'line-emissive-strength': 1 }}
               layout={{ 'line-join': 'round', 'line-cap': 'round' }}
             />
             <Layer
               id="route-traversed-line"
               type="line"
-              paint={{ 'line-color': '#9197a3', 'line-width': 4, 'line-opacity': 0.9, 'line-emissive-strength': 1 }}
+              paint={{ 'line-color': '#C8F94E', 'line-width': 4, 'line-opacity': 0.45, 'line-emissive-strength': 1 }}
               layout={{ 'line-join': 'round', 'line-cap': 'round' }}
             />
           </Source>

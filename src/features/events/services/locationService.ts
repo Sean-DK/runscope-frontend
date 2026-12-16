@@ -4,7 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation"
 
 /*const debugLog = (message: string) => {
-  // Fire and forget — don't await, don't block location processing
+  // Fire and forget - don't await, don't block location processing
   fetch(`${import.meta.env.VITE_API_BASE_URL}/api/debug/log`, {
     method:  'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -65,7 +65,7 @@ export const locationService = {
             }
             if (!location) return
 
-            // Filter stale locations — ignore if older than 10 seconds
+            // Filter stale locations - ignore if older than 10 seconds
             if (location.time !== null) {
               const ageSeconds = (Date.now() - new Date(location.time).getTime()) / 1000
               if (ageSeconds > 10) {
@@ -74,7 +74,7 @@ export const locationService = {
               }
             }
 
-            // Filter inaccurate locations — ignore if accuracy worse than 50m
+            // Filter inaccurate locations - ignore if accuracy worse than 50m
             if (location.accuracy > 50) {
               console.log('Ignoring inaccurate location, accuracy:', location.accuracy.toFixed(1), 'm')
               return

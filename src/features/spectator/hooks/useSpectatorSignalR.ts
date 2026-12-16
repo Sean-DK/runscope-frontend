@@ -22,7 +22,7 @@ export const useSpectatorSignalR = (eventId: string | null) => {
   const stoppedRef    = useRef(false)
   const dummyIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  // Debounce buffer — holds the most recent LocationUpdate received
+  // Debounce buffer - holds the most recent LocationUpdate received
   // during the current 2s window, applied only when the window elapses
   const pendingLocationRef = useRef<EventLocation | null>(null)
   const debounceTimerRef   = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -46,7 +46,7 @@ export const useSpectatorSignalR = (eventId: string | null) => {
     pendingLocationRef.current = null
   }, [])
 
-  // Called on every incoming LocationUpdate — just updates the buffer,
+  // Called on every incoming LocationUpdate - just updates the buffer,
   // the debounce loop is responsible for actually applying it
   const bufferLocationUpdate = useCallback((location: EventLocation) => {
     pendingLocationRef.current = location
@@ -123,7 +123,7 @@ export const useSpectatorSignalR = (eventId: string | null) => {
       const connection = buildSpectatorConnection()
       connectionRef.current = connection
 
-      // Buffer incoming updates instead of applying them immediately —
+      // Buffer incoming updates instead of applying them immediately -
       // the debounce loop applies only the latest one every 2 seconds.
       // This smooths out near-simultaneous/out-of-order deliveries and
       // gives the racer marker time to animate smoothly between points.

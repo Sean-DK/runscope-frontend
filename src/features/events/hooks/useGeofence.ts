@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react'
 import { haversineDistance } from './useGeolocation'
+import { debugLog } from '../../../shared/utils/debugLog'
 
 interface GeofenceOptions {
   center: [number, number]
@@ -13,7 +14,10 @@ export const useGeofence = ({ center, radiusMeters, onEnter }: GeofenceOptions) 
   const firedRef = useRef(false)
 
   const check = useCallback((position: [number, number]) => {
-    if (firedRef.current) return
+    if (firedRef.current) {
+        debugLog(`Geofence has already fired - reset it before firing again`)
+        return
+    }
     const distance = haversineDistance(position, center)
     if (distance <= radiusMeters) {
       firedRef.current = true
@@ -22,6 +26,7 @@ export const useGeofence = ({ center, radiusMeters, onEnter }: GeofenceOptions) 
   }, [center, radiusMeters, onEnter])
 
   const reset = useCallback(() => {
+    debugLog(`Geofence.reset() called`)
     firedRef.current = false
   }, [])
 

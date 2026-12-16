@@ -6,7 +6,7 @@ export const hapticLight = async () => {
   try {
     await Haptics.impact({ style: ImpactStyle.Light })
   } catch {
-    // Silently ignore — haptics are a nice-to-have, never block UI
+    // Silently ignore - haptics are a nice-to-have, never block UI
   }
 }
 
@@ -15,7 +15,7 @@ export const hapticMedium = async () => {
   try {
     await Haptics.impact({ style: ImpactStyle.Medium })
   } catch {
-    // Silently ignore — haptics are a nice-to-have, never block UI
+    // Silently ignore - haptics are a nice-to-have, never block UI
   }
 }
 
@@ -24,6 +24,6 @@ export const hapticHeavy = async () => {
   try {
     await Haptics.impact({ style: ImpactStyle.Heavy })
   } catch {
-    // Silently ignore — haptics are a nice-to-have, never block UI
+    // Silently ignore - haptics are a nice-to-have, never block UI
   }
 }

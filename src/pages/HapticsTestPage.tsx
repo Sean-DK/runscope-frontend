@@ -2,17 +2,17 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { C, F, screenPad } from '../shared/ds'
 
 const options = [
-  { label: 'Impact — Light',   action: () => Haptics.impact({ style: ImpactStyle.Light }) },
-  { label: 'Impact — Medium',  action: () => Haptics.impact({ style: ImpactStyle.Medium }) },
-  { label: 'Impact — Heavy',   action: () => Haptics.impact({ style: ImpactStyle.Heavy }) },
+  { label: 'Impact - Light',   action: () => Haptics.impact({ style: ImpactStyle.Light }) },
+  { label: 'Impact - Medium',  action: () => Haptics.impact({ style: ImpactStyle.Medium }) },
+  { label: 'Impact - Heavy',   action: () => Haptics.impact({ style: ImpactStyle.Heavy }) },
   { label: 'Vibrate (default)', action: () => Haptics.vibrate() },
-  { label: 'Vibrate — 500ms',   action: () => Haptics.vibrate({ duration: 500 }) },
+  { label: 'Vibrate - 500ms',   action: () => Haptics.vibrate({ duration: 500 }) },
   { label: 'Selection Start',   action: () => Haptics.selectionStart() },
   { label: 'Selection Changed', action: () => Haptics.selectionChanged() },
   { label: 'Selection End',     action: () => Haptics.selectionEnd() },
-  { label: 'Notification — Success', action: () => Haptics.notification({ type: NotificationType.Success }) },
-  { label: 'Notification — Warning', action: () => Haptics.notification({ type: NotificationType.Warning }) },
-  { label: 'Notification — Error',   action: () => Haptics.notification({ type: NotificationType.Error }) },
+  { label: 'Notification - Success', action: () => Haptics.notification({ type: NotificationType.Success }) },
+  { label: 'Notification - Warning', action: () => Haptics.notification({ type: NotificationType.Warning }) },
+  { label: 'Notification - Error',   action: () => Haptics.notification({ type: NotificationType.Error }) },
   {
     label: 'Custom pattern (double-tap feel)',
     action: async () => {

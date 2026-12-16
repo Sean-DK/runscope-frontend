@@ -10,6 +10,7 @@ import { useUnits } from '../../../shared/hooks/useUnits'
 import { CancelReason } from '../types'
 import { C, F, screenPad } from '../../../shared/ds'
 import { hapticHeavy, hapticMedium } from '../../../shared/utils/haptics'
+import { DebugPanel } from '../../../shared/components/DebugPanel'
 
 const MILE = 1609.344
 const KM   = 1000
@@ -64,12 +65,15 @@ export const EventHostScreen = () => {
     cancelEvent,
     manualStartEvent,
     openGroup,
+    debugState,
   } = useEventHost()
 
   const [showCancelModal, setShowCancelModal]         = useState(false)
   const [showManualStartConfirm, setShowManualStartConfirm] = useState(false)
   const [showOpenGroupConfirm, setShowOpenGroupConfirm] = useState(false)
   const [displaySeconds, setDisplaySeconds]           = useState(0)
+  const [showDebugPanel, setShowDebugPanel] = useState(false)
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const isNative = Capacitor.isNativePlatform()
@@ -113,6 +117,19 @@ export const EventHostScreen = () => {
     await manualStartEvent()
   }
 
+  const handleRouteNamePressStart = () => {
+    longPressTimerRef.current = setTimeout(() => {
+      setShowDebugPanel(true)
+    }, 1500) // 1.5s long press
+  }
+  
+  const handleRouteNamePressEnd = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+  }
+
   if (!activeEvent) return null
 
   const isActive   = activeEvent.status === 'Active'
@@ -124,7 +141,7 @@ export const EventHostScreen = () => {
   const distValue    = fmtDist(lastLocation?.distanceFromStart ?? null, useMetric)
   const paceValue    = fmtPace(lastLocation?.currentPaceSecondsPerMile ?? null, useMetric)
 
-  // Distance from current position to the start waypoint — shown while pending
+  // Distance from current position to the start waypoint - shown while pending
   const startCoords = activeEvent.route.waypoints[0]?.coordinates
   const distToStart = isPending && lastLocation && startCoords
     ? haversineMeters(lastLocation.coordinates, startCoords)
@@ -162,7 +179,14 @@ export const EventHostScreen = () => {
       </span>
 
       {/* Route name */}
-      <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary, margin: 0, textAlign: 'center' }}>
+      <p
+        onTouchStart={handleRouteNamePressStart}
+        onTouchEnd={handleRouteNamePressEnd}
+        onMouseDown={handleRouteNamePressStart}
+        onMouseUp={handleRouteNamePressEnd}
+        onMouseLeave={handleRouteNamePressEnd}
+        style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary, margin: 0, textAlign: 'center', userSelect: 'none' }}
+      >
         {activeEvent.route.name}
       </p>
 
@@ -379,6 +403,13 @@ export const EventHostScreen = () => {
           confirmLabel="Open to runners"
           onConfirm={handleOpenGroup}
           onCancel={() => setShowOpenGroupConfirm(false)}
+        />
+      )}
+
+      {showDebugPanel && (
+        <DebugPanel
+          liveState={debugState}
+          onClose={() => setShowDebugPanel(false)}
         />
       )}
     </div>
