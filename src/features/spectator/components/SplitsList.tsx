@@ -24,14 +24,19 @@ const fmtDelta = (seconds: number): string => {
 const deltaColor = (seconds: number): string =>
   Math.round(seconds) === 0 ? C.textPrimary : seconds > 0 ? C.red : C.green
 
-// The running total, LiveSplit style: red behind, green ahead - full strength
-// when the latest split pushed it further that way, faded when it pulled back
-// (behind but gaining time, or ahead but losing it)
+// Lighter versions of red and green for a total that the latest split pulled back
+const PALE_RED   = '#FFA8A3'
+const PALE_GREEN = '#A8FFA3'
+
+// The running total, LiveSplit style. Behind is red and ahead is green: full
+// when the latest split pushed it further that way, pale when it pulled back.
+// Dead even takes the pale colour of whichever way the latest split went.
 const totalColor = (total: number, latestDelta: number): string => {
-  if (Math.round(total) === 0) return C.textPrimary
-  const base = total > 0 ? C.red : C.green
-  const pullingBack = Math.round(latestDelta) !== 0 && (latestDelta > 0) !== (total > 0)
-  return pullingBack ? `${base}8C` : base
+  const t = Math.round(total)
+  const d = Math.round(latestDelta)
+  if (t > 0) return d < 0 ? PALE_RED : C.red
+  if (t < 0) return d > 0 ? PALE_GREEN : C.green
+  return d > 0 ? PALE_RED : d < 0 ? PALE_GREEN : C.textPrimary
 }
 
 // Each split's +/- and the running total through it. Null for a split only just begun.
