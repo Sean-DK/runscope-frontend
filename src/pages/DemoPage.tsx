@@ -124,7 +124,7 @@ export const DemoPage = () => {
   const { useMetric } = useUnits()
   const [phase, setPhase] = useState<'pending' | 'active' | 'finished'>('pending')
 
-  // Debounce buffer — holds the latest simulated location, flushed to
+  // Debounce buffer - holds the latest simulated location, flushed to
   // the store every DEBOUNCE_MS to match real spectator update cadence
   const pendingLocationRef = useRef<DemoLocation | null>(null)
   const debounceTimerRef   = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -157,7 +157,7 @@ export const DemoPage = () => {
     setEvent(makeEvent('Pending', null, null, null))
     setPhase('pending')
 
-    // Flush the latest buffered location to the store every 2 seconds —
+    // Flush the latest buffered location to the store every 2 seconds -
     // mirrors the debounce behavior spectators see with real SignalR updates
     debounceTimerRef.current = setInterval(() => {
       if (pendingLocationRef.current) {
@@ -197,7 +197,7 @@ export const DemoPage = () => {
         }
 
         // Event status/timestamps update every tick (cheap), but the
-        // actual location only gets buffered — the debounce loop above
+        // actual location only gets buffered - the debounce loop above
         // is responsible for flushing it to the store
         setEvent(makeEvent('Active', scaledStartedAt, null, location))
         pendingLocationRef.current = location
@@ -215,7 +215,7 @@ export const DemoPage = () => {
             averagePaceSecondsPerMile: avgPaceSPM,
           }
 
-          // Finish immediately — don't wait for the next debounce tick
+          // Finish immediately - don't wait for the next debounce tick
           pendingLocationRef.current = null
           applyLocationUpdate(finalLocation)
 

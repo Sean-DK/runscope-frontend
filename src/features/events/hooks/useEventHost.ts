@@ -8,6 +8,7 @@ import { CancelReason, EventLocation } from '../types'
 import { getOrderedRouteCoordinates, projectDistanceAlongRoute } from '../../routes/utils/routeGeometry'
 import { Capacitor } from '@capacitor/core'
 import { Haptics } from '@capacitor/haptics'
+import { debugLog } from '../../../shared/utils/debugLog.ts'
 
 const MILE_IN_METERS = 1609.344
 const FINISH_DISTANCE_THRESHOLD = 0.98
@@ -22,6 +23,7 @@ export const useEventHost = () => {
   const paceHistoryRef  = useRef<PaceTracker[]>([])
   const maxDistanceRef  = useRef<number>(0)
   const offlineBuffer   = useOfflineBuffer(store.activeEvent?.id ?? '')
+  const finishGeofenceResetRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const handleOnline = () => offlineBuffer.flushBuffer()
@@ -35,6 +37,7 @@ export const useEventHost = () => {
   ]?.coordinates
 
   const resetDistanceTracking = () => {
+    debugLog(`resetDistanceTracking() called - maxDistance was ${maxDistanceRef.current.toFixed(1)}m`)
     maxDistanceRef.current  = 0
     paceHistoryRef.current  = []
   }
@@ -42,16 +45,16 @@ export const useEventHost = () => {
   const triggerStartFeedback = async () => {
     if (Capacitor.isNativePlatform()) {
       try {
-        await Haptics.vibrate({ duration: 1000 })
-        await new Promise((r) => setTimeout(r, 200))
-        await Haptics.vibrate({ duration: 1000 })
-        await new Promise((r) => setTimeout(r, 200))
+        debugLog(`triggerStartFeedback() called - Native`)
         await Haptics.vibrate({ duration: 1000 })
       } catch (err) {
         console.error('Haptics failed:', err)
       }
     } else {
-      if ('vibrate' in navigator) navigator.vibrate([1000, 200, 1000, 200, 1000])
+      if ('vibrate' in navigator) {
+        debugLog(`triggerStartFeedback() called - WebView`)
+        navigator.vibrate([1000, 200, 1000, 200, 1000])
+      }
     }
   }
 
@@ -60,6 +63,7 @@ export const useEventHost = () => {
     radiusMeters: 10,
     onEnter: useCallback(() => {
       if (!store.activeEvent || store.hasTriggeredStartLine) return
+      debugLog('START geofence triggered')
       const timestamp = new Date().toISOString()
       store.setStartedAt(timestamp)
       store.setHasTriggeredStartLine(true)
@@ -77,10 +81,14 @@ export const useEventHost = () => {
       if (store.activeEvent.status !== 'Active') return
 
       const totalDistance = store.activeEvent.route.totalDistance
+      debugLog(`FINISH geofence check - maxDistance=${maxDistanceRef.current.toFixed(1)}m, threshold=${(totalDistance * FINISH_DISTANCE_THRESHOLD).toFixed(1)}m`)
       if (totalDistance > 0 && maxDistanceRef.current < totalDistance * FINISH_DISTANCE_THRESHOLD) {
+        debugLog('FINISH geofence gated - distance threshold not met')
+        finishGeofenceResetRef.current?.()
         return
       }
 
+      debugLog('FINISH geofence triggered')
       const timestamp = new Date().toISOString()
       store.setFinishedAt(timestamp)
       store.setHasTriggeredFinishLine(true)
@@ -88,8 +96,11 @@ export const useEventHost = () => {
     }, [store]),
   })
 
+  finishGeofenceResetRef.current = finishGeofence.reset
+
   const manualStartEvent = useCallback(async () => {
     if (!store.activeEvent || store.hasTriggeredStartLine) return
+    debugLog('START manually triggered')
     const timestamp = new Date().toISOString()
     store.setStartedAt(timestamp)
     store.setHasTriggeredStartLine(true)
@@ -122,6 +133,8 @@ export const useEventHost = () => {
     if (distanceFromStart > maxDistanceRef.current) {
       maxDistanceRef.current = distanceFromStart
     }
+
+    //debugLog(`pos update - lat=${coords.latitude.toFixed(6)} lng=${coords.longitude.toFixed(6)} acc=${coords.accuracy?.toFixed(1)}m projected=${projectedDistance.toFixed(1)}m maxDist=${maxDistanceRef.current.toFixed(1)}m`)
 
     if (store.hasTriggeredStartLine) finishGeofence.check(position)
 
@@ -184,6 +197,7 @@ export const useEventHost = () => {
       const event = await eventsApi.getActive()
       if (!event) return false
 
+      debugLog(`rehydrateActiveEvent() called - event Id is ${event.id}`)
       store.setActiveEvent(event)
       if (event.startedAt) store.setHasTriggeredStartLine(true)
       if (event.finishedAt) store.setHasTriggeredFinishLine(true)
@@ -205,6 +219,7 @@ export const useEventHost = () => {
     store.setError(null)
     try {
       const event = await eventsApi.create(routeId, targetTimeSeconds, prTimeSeconds)
+      debugLog(`startEvent() called - event Id is ${event.id}`)
       store.setActiveEvent(event)
       resetDistanceTracking()
       locationService.start(handlePosition)
@@ -220,6 +235,7 @@ export const useEventHost = () => {
     if (!activeEvent) return
     store.setEnding(true)
     try {
+      debugLog(`endEvent() called - event Id is ${activeEvent.id}`)
       const endedAt = new Date().toISOString()
       await eventsApi.updateStatus(activeEvent.id, 'Ended', { endedAt })
       locationService.stop()
@@ -236,6 +252,7 @@ export const useEventHost = () => {
     if (!activeEvent) return
     store.setEnding(true)
     try {
+      debugLog(`cancelEvent() called - event Id is ${activeEvent.id}`)
       const endedAt = new Date().toISOString()
       await eventsApi.updateStatus(activeEvent.id, 'Cancelled', { cancelReason: reason, endedAt })
       store.setCancelReason(reason)
@@ -261,5 +278,13 @@ export const useEventHost = () => {
     endEvent,
     cancelEvent,
     manualStartEvent,
+    debugState: {
+      maxDistance: maxDistanceRef.current,
+      hasTriggeredStartLine: store.hasTriggeredStartLine,
+      hasTriggeredFinishLine: store.hasTriggeredFinishLine,
+      paceHistoryLength: paceHistoryRef.current.length,
+      activeEventStatus: store.activeEvent?.status ?? null,
+      activeEventId: store.activeEvent?.id ?? null,
+    },
   }
 }

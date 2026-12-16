@@ -54,7 +54,7 @@ export const SpectatorStats = ({ useMetric }: SpectatorStatsProps) => {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Delay flipping to the "finished" summary card by 2 seconds after
-  // the event actually finishes — gives the racer dot/progress bar a
+  // the event actually finishes - gives the racer dot/progress bar a
   // moment to visually reach the finish line before the UI switches over
   const [isFinishedDelayed, setIsFinishedDelayed] = useState(false)
   const finishDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

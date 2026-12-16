@@ -25,34 +25,9 @@ const getRouteBounds = (
   ]
 }
 
-const splitRouteAtPosition = (
-  coords: [number, number][],
-  racerPosition: [number, number] | null
-): { traversed: [number, number][]; remaining: [number, number][] } => {
-  if (!racerPosition) return { traversed: [], remaining: coords }
-  if (coords.length === 0) return { traversed: [], remaining: coords }
-
-  let closestIndex = 0
-  let closestDist = Infinity
-
-  coords.forEach(([lng, lat], i) => {
-    const dLng = lng - racerPosition[0]
-    const dLat = lat - racerPosition[1]
-    const dist = dLng * dLng + dLat * dLat
-    if (dist < closestDist) {
-      closestDist = dist
-      closestIndex = i
-    }
-  })
-
-  return {
-    traversed: coords.slice(0, closestIndex + 1),
-    remaining: coords.slice(closestIndex),
-  }
-}
-
 export const SpectatorMap = () => {
   const mapRef = useRef<MapRef>(null)
+  const maxTraversedIndexRef = useRef<number>(0)
   const hasInitiallyFollowed = useRef(false)
   const {
     event,
@@ -63,6 +38,40 @@ export const SpectatorMap = () => {
     drawerOpen,
     setMapMode,
   } = useSpectatorStore()
+
+  const splitRouteAtPosition = (
+    coords: [number, number][],
+    racerPosition: [number, number] | null,
+  ): { traversed: [number, number][]; remaining: [number, number][] } => {
+    if (!racerPosition || coords.length === 0) return { traversed: [], remaining: coords }
+  
+    const searchFloor = maxTraversedIndexRef.current
+    // Small lookback tolerance to absorb minor GPS jitter right at the
+    // boundary, without allowing a full jump back across a loop
+    const LOOKBACK = 5
+    const startSearch = Math.max(0, searchFloor - LOOKBACK)
+  
+    let closestIndex = startSearch
+    let closestDist  = Infinity
+  
+    for (let i = startSearch; i < coords.length; i++) {
+      const [lng, lat] = coords[i]
+      const dLng = lng - racerPosition[0]
+      const dLat = lat - racerPosition[1]
+      const dist = dLng * dLng + dLat * dLat
+      if (dist < closestDist) {
+        closestDist  = dist
+        closestIndex = i
+      }
+    }
+  
+    maxTraversedIndexRef.current = Math.max(maxTraversedIndexRef.current, closestIndex)
+  
+    return {
+      traversed: coords.slice(0, closestIndex + 1),
+      remaining: coords.slice(closestIndex),
+    }
+  }
 
   const route = event?.route
 
@@ -106,6 +115,10 @@ export const SpectatorMap = () => {
     const bounds = getRouteBounds(route)
     if (bounds) mapRef.current?.fitBounds(bounds, { padding: 48, duration: 0 })
   }, [route, displayPosition, mapMode])
+
+  useEffect(() => {
+    maxTraversedIndexRef.current = 0
+  }, [event?.id])
 
   useEffect(() => {
     if (mapMode !== 'follow' || !displayPosition || !mapRef.current) return
@@ -154,18 +167,18 @@ export const SpectatorMap = () => {
       >
         {/* Traversed portion - muted gray, behind us */}
         {/* Disabled for now but leaving the code here for the future */}
-        {false && traversed.length > 1 && (
+        {traversed.length > 1 && (
           <Source id="route-traversed" type="geojson" data={traversedGeoJson}>
             <Layer
               id="route-traversed-outline"
               type="line"
-              paint={{ 'line-color': '#1a1b1e', 'line-width': 6, 'line-opacity': 0.6, 'line-emissive-strength': 1 }}
+              paint={{ 'line-color': '#7a9e2e', 'line-width': 6, 'line-opacity': 0.17, 'line-emissive-strength': 1 }}
               layout={{ 'line-join': 'round', 'line-cap': 'round' }}
             />
             <Layer
               id="route-traversed-line"
               type="line"
-              paint={{ 'line-color': '#9197a3', 'line-width': 4, 'line-opacity': 0.9, 'line-emissive-strength': 1 }}
+              paint={{ 'line-color': '#C8F94E', 'line-width': 4, 'line-opacity': 0.45, 'line-emissive-strength': 1 }}
               layout={{ 'line-join': 'round', 'line-cap': 'round' }}
             />
           </Source>

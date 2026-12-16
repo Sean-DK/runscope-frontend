@@ -97,7 +97,7 @@ export const PastEventDetail = ({ event }: Props) => {
         </div>
       )}
 
-      {/* 3-cell stat strip */}
+      {/* 2-cell stat strip */}
       <div style={{ display: 'flex', margin: `12px ${screenPad}px 0`, background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16, overflow: 'hidden' }}>
         <StatCell label="Distance" value={distCovered ? `${(distCovered / 1000).toFixed(1)} km` : '--'} />
         <div style={{ width: 1, background: C.hairline }} />
