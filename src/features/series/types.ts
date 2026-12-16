@@ -23,9 +23,16 @@ export interface RunSummary {
   finishSeconds:  number | null
 }
 
+// A stretch of a run marked as bad data (e.g. GPS drift), in meters from the start
+export interface SplitFlag {
+  startMeters: number
+  endMeters:   number
+}
+
 export interface SplitRecords {
   mile:      number | null
   kilometer: number | null
+  flags?:    SplitFlag[]   // this run's marked stretches (from the records endpoint)
 }
 
 export interface SeriesDetail {

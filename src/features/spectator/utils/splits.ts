@@ -188,17 +188,37 @@ export const mergeHistory = (fetched: EventLocation[], live: EventLocation[]): E
 }
 
 // ── Gold splits ────────────────────────────────────────────
+// A stretch of the run marked as bad data, in meters from the start
+export interface FlaggedStretch { startMeters: number; endMeters: number }
+
+// A split is flagged when it shares real ground with a marked stretch, in
+// either unit (marking mile 3 also covers the km splits it overlaps). The
+// meter of slack keeps a stretch from catching the splits either side of it.
+export const isSplitFlagged = (split: Split, flags: FlaggedStretch[] | undefined): boolean => {
+  if (!flags?.length || split.state === 'current') return false
+  const start = split.startDistance
+  const end   = split.startDistance + split.distance
+  return flags.some((f) => f.startMeters < end - 1 && f.endMeters > start + 1)
+}
+
+export const flaggedSplitIndexes = (splits: Split[], flags: FlaggedStretch[] | undefined): Set<number> =>
+  new Set(splits.filter((s) => isSplitFlagged(s, flags)).map((s) => s.index))
+
 // A full split is gold when it beats every split from the runner's earlier
 // runs of the same event, and every split before it in this run. `record` is
 // the fastest full split from those earlier runs; null means there's nothing
-// to beat yet (a first run), so nothing is gold. Partial last legs and the
-// split still being run never count.
-export const goldSplitIndexes = (splits: Split[], record: number | null | undefined): Set<number> => {
+// to beat yet (a first run), so nothing is gold. Partial last legs, the split
+// still being run, and splits marked as bad data never count.
+export const goldSplitIndexes = (
+  splits: Split[],
+  record: number | null | undefined,
+  flags?: FlaggedStretch[],
+): Set<number> => {
   const golds = new Set<number>()
   if (record === null || record === undefined) return golds
   let best = record
   for (const split of splits) {
-    if (split.state !== 'complete') continue
+    if (split.state !== 'complete' || isSplitFlagged(split, flags)) continue
     if (Math.round(split.seconds) < Math.round(best)) golds.add(split.index)
     best = Math.min(best, split.seconds)
   }

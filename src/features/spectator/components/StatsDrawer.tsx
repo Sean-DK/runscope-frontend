@@ -3,7 +3,7 @@ import { CANCEL_REASONS, EventLocation, RaceEvent } from '../../events/types'
 import { ConnectionStatus, SpectatorStats } from '../types'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { hapticLight } from '../../../shared/utils/haptics'
-import { computeSplits, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../utils/splits'
+import { computeSplits, flaggedSplitIndexes, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../utils/splits'
 import { recordFor, useSplitRecords } from '../../series/hooks/useSplitRecords'
 import { SplitsList } from './SplitsList'
 
@@ -126,7 +126,8 @@ export const StatsDrawer = ({
   // Splits that beat everything the runner has done in this event before
   const records  = useSplitRecords(history ? event.id : null)
   const record   = recordFor(records, useMetric)
-  const golds    = useMemo(() => goldSplitIndexes(splits ?? [], record), [splits, record])
+  const golds    = useMemo(() => goldSplitIndexes(splits ?? [], record, records?.flags), [splits, record, records])
+  const flagged  = useMemo(() => flaggedSplitIndexes(splits ?? [], records?.flags), [splits, records])
 
   const isPending   = event.status === 'Pending'
   const isCancelled = event.status === 'Cancelled'
@@ -430,6 +431,7 @@ export const StatsDrawer = ({
                     scroll={hasTabs}
                     listRef={splitsRef}
                     golds={golds}
+                    flagged={flagged}
                   />
                 </div>
               )}

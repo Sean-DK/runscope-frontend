@@ -11,7 +11,8 @@ import { forgetSplitRecords, recordFor, useSplitRecords } from '../features/seri
 import { EventChip } from '../features/series/components/EventChip'
 import { MoveRunSheet } from '../features/series/components/MoveRunSheet'
 import { SplitsList } from '../features/spectator/components/SplitsList'
-import { Split, goldSplitIndexes, splitUnitMeters } from '../features/spectator/utils/splits'
+import { Split, flaggedSplitIndexes, goldSplitIndexes, splitUnitMeters } from '../features/spectator/utils/splits'
+import { SplitFlagHint, SplitFlagSheet } from '../features/series/components/SplitFlagSheet'
 
 // Stored splits in the shape the split list draws
 const toSplits = (stored: StoredSplit[], unitMeters: number): Split[] => {
@@ -52,8 +53,11 @@ export const ManualRunPage = () => {
     () => run ? toSplits(useMetric ? run.splits.kilometer : run.splits.mile, unitMeters) : [],
     [run, useMetric, unitMeters],
   )
-  const records = useSplitRecords(run?.id)
-  const golds   = useMemo(() => goldSplitIndexes(splits, recordFor(records, useMetric)), [splits, records, useMetric])
+  const [recordsVersion, setRecordsVersion] = useState(0)
+  const [tapped, setTapped] = useState<Split | null>(null)
+  const records = useSplitRecords(run?.id, recordsVersion)
+  const golds   = useMemo(() => goldSplitIndexes(splits, recordFor(records, useMetric), records?.flags), [splits, records, useMetric])
+  const flagged = useMemo(() => flaggedSplitIndexes(splits, records?.flags), [splits, records])
 
   if (error) {
     return (
@@ -119,7 +123,15 @@ export const ManualRunPage = () => {
       {/* Splits */}
       {splits.length > 0 && (
         <div style={{ margin: `16px ${screenPad}px 0`, padding: '14px 16px 16px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
-          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} golds={golds} />
+          <SplitsList
+            splits={splits}
+            useMetric={useMetric}
+            unitMeters={unitMeters}
+            golds={golds}
+            flagged={flagged}
+            onSplitTap={(split) => { hapticLight(); setTapped(split) }}
+          />
+          <SplitFlagHint />
         </div>
       )}
 
@@ -145,16 +157,28 @@ export const ManualRunPage = () => {
         />
       )}
 
+      {tapped && (
+        <SplitFlagSheet
+          runId={run.id}
+          split={tapped}
+          flagged={flagged.has(tapped.index)}
+          unitMeters={unitMeters}
+          useMetric={useMetric}
+          onClose={() => setTapped(null)}
+          onChanged={() => setRecordsVersion((v) => v + 1)}
+        />
+      )}
+
       {deleting && (
         <ConfirmModal
           title="Delete this run?"
-          message="Its times and splits will be removed from this event for good."
+          message={`It'll be removed from ${run.seriesName}, along with its splits.`}
           confirmLabel="Delete run"
           destructive
           onCancel={() => setDeleting(false)}
           onConfirm={async () => {
             hapticMedium()
-            await seriesApi.deleteManualRun(run.id).catch(() => {})
+            await seriesApi.deleteRun(run.id).catch(() => {})
             forgetSplitRecords()
             navigate(`/series/${run.seriesId}`, { replace: true })
           }}

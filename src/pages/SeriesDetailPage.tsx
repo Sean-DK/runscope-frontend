@@ -3,12 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { C, F, screenPad, btnVolt, btnSecondary } from '../shared/ds'
 import { useUnits } from '../shared/hooks/useUnits'
 import { hapticLight, hapticMedium } from '../shared/utils/haptics'
+import { apiErrorMessage } from '../shared/utils/fetchClient'
 import { ConfirmModal } from '../shared/components/ConfirmModal'
 import { seriesApi } from '../features/series/api'
 import { RunSummary, SeriesDetail } from '../features/series/types'
 import { fmtDistance, fmtDuration, fmtRunDate } from '../features/series/format'
 import { NameSheet } from '../features/series/components/NameSheet'
 import { MoveRunSheet } from '../features/series/components/MoveRunSheet'
+import { forgetSplitRecords } from '../features/series/hooks/useSplitRecords'
 import { CANCEL_REASONS } from '../features/events/types'
 
 // Runs over different distances (a course change, a DNF) aren't compared
@@ -25,6 +27,7 @@ export const SeriesDetailPage = () => {
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [moving, setMoving]     = useState<RunSummary | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const load = useCallback(() => {
     if (!id) return
@@ -135,17 +138,19 @@ export const SeriesDetailPage = () => {
           ))}
         </div>
 
-        {/* Only an empty event can go */}
-        {series.runs.length === 0 && (
-          <div style={{ padding: `24px ${screenPad}px 0` }}>
-            <button
-              onClick={() => { hapticLight(); setDeleting(true) }}
-              style={{ background: 'none', border: 'none', color: C.red, fontFamily: F.ui, fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: 0 }}
-            >
-              Delete event
-            </button>
-          </div>
-        )}
+        {/* Delete the event, runs and all */}
+        <div style={{ padding: `28px ${screenPad}px 0` }}>
+          <button
+            onClick={() => { hapticLight(); setDeleting(true) }}
+            style={{
+              width: '100%', padding: '14px', borderRadius: 16, border: '1px solid rgba(255,82,71,.25)',
+              background: 'rgba(255,82,71,.08)', color: C.red, fontFamily: F.ui, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+            }}
+          >
+            Delete event
+          </button>
+          {deleteError && <p style={{ fontFamily: F.ui, fontSize: 13, color: C.red, margin: '10px 0 0', textAlign: 'center' }}>{deleteError}</p>}
+        </div>
         <div style={{ height: 28 }} />
       </div>
 
@@ -181,14 +186,22 @@ export const SeriesDetailPage = () => {
       {deleting && (
         <ConfirmModal
           title="Delete this event?"
-          message={`${series.name} has no runs, so nothing else is lost.`}
+          message={series.runs.length === 0
+            ? `${series.name} has no runs, so nothing else is lost.`
+            : `Its ${series.runs.length === 1 ? 'run' : `${series.runs.length} runs`} will be deleted too, splits, replays and all.`}
           confirmLabel="Delete event"
           destructive
           onCancel={() => setDeleting(false)}
           onConfirm={async () => {
             hapticMedium()
-            await seriesApi.remove(series.id).catch(() => {})
-            navigate('/series', { replace: true })
+            try {
+              await seriesApi.remove(series.id)
+              forgetSplitRecords()
+              navigate('/series', { replace: true })
+            } catch (err) {
+              setDeleting(false)
+              setDeleteError(apiErrorMessage(err, "Couldn't delete this event. Try again."))
+            }
           }}
         />
       )}

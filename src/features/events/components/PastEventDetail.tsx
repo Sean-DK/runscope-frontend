@@ -2,13 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RaceEvent, CANCEL_REASONS, EventLocation } from '../types'
 import { eventsApi } from '../api'
-import { computeSplits, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../../spectator/utils/splits'
-import { recordFor, useSplitRecords } from '../../series/hooks/useSplitRecords'
+import { Split, computeSplits, flaggedSplitIndexes, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../../spectator/utils/splits'
+import { forgetSplitRecords, recordFor, useSplitRecords } from '../../series/hooks/useSplitRecords'
+import { SplitFlagHint, SplitFlagSheet } from '../../series/components/SplitFlagSheet'
+import { seriesApi } from '../../series/api'
+import { ConfirmModal } from '../../../shared/components/ConfirmModal'
+import { apiErrorMessage } from '../../../shared/utils/fetchClient'
 import { MoveRunSheet } from '../../series/components/MoveRunSheet'
 import { EventChip } from '../../series/components/EventChip'
 import { SplitsList } from '../../spectator/components/SplitsList'
 import { C, F, screenPad } from '../../../shared/ds'
-import { hapticLight } from '../../../shared/utils/haptics'
+import { hapticLight, hapticMedium } from '../../../shared/utils/haptics'
 import { useUnits } from '../../../shared/hooks/useUnits'
 import { finishSeconds, isNewPr } from '../utils/raceResults'
 
@@ -72,9 +76,16 @@ export const PastEventDetail = ({ event, onMoved }: Props) => {
   const unitMeters = splitUnitMeters(useMetric)
   const splits     = useMemo(() => computeSplits(history, event, unitMeters, Date.now()), [history, event, unitMeters])
   const canReplay  = !!event.startedAt && history.length > 0
-  const records    = useSplitRecords(event.id)
-  const golds      = useMemo(() => goldSplitIndexes(splits, recordFor(records, useMetric)), [splits, records, useMetric])
-  const [moving, setMoving] = useState(false)
+  // Bumped after marking a split, to pick up the run's marked stretches again
+  const [recordsVersion, setRecordsVersion] = useState(0)
+  const records    = useSplitRecords(event.id, recordsVersion)
+  const golds      = useMemo(() => goldSplitIndexes(splits, recordFor(records, useMetric), records?.flags), [splits, records, useMetric])
+  const flagged    = useMemo(() => flaggedSplitIndexes(splits, records?.flags), [splits, records])
+  const [moving, setMoving]     = useState(false)
+  const [tapped, setTapped]     = useState<Split | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const isOver     = event.status === 'Finished' || event.status === 'Ended' || event.status === 'Cancelled'
   const eventName  = event.seriesName ?? event.route.name
 
   return (
@@ -162,7 +173,17 @@ export const PastEventDetail = ({ event, onMoved }: Props) => {
       {/* Splits */}
       {splits.length > 0 && (
         <div style={{ margin: `16px ${screenPad}px 0`, padding: '14px 16px 16px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
-          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} plan={pacePlanFor(event)} finish={isFinished && seconds !== null ? { label: 'Final', seconds } : null} golds={golds} />
+          <SplitsList
+            splits={splits}
+            useMetric={useMetric}
+            unitMeters={unitMeters}
+            plan={pacePlanFor(event)}
+            finish={isFinished && seconds !== null ? { label: 'Final', seconds } : null}
+            golds={golds}
+            flagged={flagged}
+            onSplitTap={isOver ? (split) => { hapticLight(); setTapped(split) } : undefined}
+          />
+          {isOver && <SplitFlagHint />}
         </div>
       )}
 
@@ -177,8 +198,8 @@ export const PastEventDetail = ({ event, onMoved }: Props) => {
         {event.endedAt && !event.finishedAt && <TimeRow label="Ended" value={fmtTime(event.endedAt)} last />}
       </div>
 
-      {/* Share recap + replay */}
-      {(isFinished || canReplay) && (
+      {/* Share recap + replay + delete */}
+      {(isFinished || canReplay || isOver) && (
         <div style={{ padding: `16px ${screenPad}px 28px`, marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {isFinished && (
             <button style={{
@@ -207,7 +228,52 @@ export const PastEventDetail = ({ event, onMoved }: Props) => {
               Watch replay
             </button>
           )}
+          {isOver && (
+            <button
+              onClick={() => { hapticLight(); setDeleting(true) }}
+              style={{
+                width: '100%', padding: '14px', borderRadius: 16, border: '1px solid rgba(255,82,71,.25)',
+                background: 'rgba(255,82,71,.08)', color: C.red, fontFamily: F.ui, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+              }}
+            >
+              Delete run
+            </button>
+          )}
+          {deleteError && <p style={{ fontFamily: F.ui, fontSize: 13, color: C.red, margin: 0, textAlign: 'center' }}>{deleteError}</p>}
         </div>
+      )}
+
+      {tapped && (
+        <SplitFlagSheet
+          runId={event.id}
+          split={tapped}
+          flagged={flagged.has(tapped.index)}
+          unitMeters={unitMeters}
+          useMetric={useMetric}
+          onClose={() => setTapped(null)}
+          onChanged={() => setRecordsVersion((v) => v + 1)}
+        />
+      )}
+
+      {deleting && (
+        <ConfirmModal
+          title="Delete this run?"
+          message={`It'll be removed from ${eventName}, along with its splits and replay.`}
+          confirmLabel="Delete run"
+          destructive
+          onCancel={() => setDeleting(false)}
+          onConfirm={async () => {
+            hapticMedium()
+            try {
+              await seriesApi.deleteRun(event.id)
+              forgetSplitRecords()
+              navigate(event.seriesId ? `/series/${event.seriesId}` : '/series', { replace: true })
+            } catch (err) {
+              setDeleting(false)
+              setDeleteError(apiErrorMessage(err, "Couldn't delete this run. Try again."))
+            }
+          }}
+        />
       )}
     </div>
   )
