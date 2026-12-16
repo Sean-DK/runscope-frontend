@@ -50,17 +50,8 @@ const runningDeltas = (plan: PacePlan, splits: Split[]) => {
   })
 }
 
-// Gold rows are light, so the usual colours swap for deeper ones that still read on them
+// Gold rows drop the red/green for one dark ink - gold already says it was quick
 const GOLD_INK = '#2A1D02'
-const onGold = (color: string): string => ({
-  [C.red]:       '#8A160E',
-  [PALE_RED]:    '#A3473A',
-  [C.green]:     '#145C0F',
-  [PALE_GREEN]:  '#4D7A2A',
-  [C.textPrimary]: GOLD_INK,
-  [C.textSecondary]: GOLD_INK,
-  [C.textTertiary]: 'rgba(42,29,2,.72)',
-} as Record<string, string>)[color] ?? GOLD_INK
 
 // A gold row bleeds a little past the column edges so the shine has room
 const goldRow: CSSProperties = { margin: '0 -8px', padding: '5px 8px', borderRadius: 8 }
@@ -191,7 +182,7 @@ const PaceRows = ({ splits, unitMeters, suffix, golds, flagged, onSplitTap }: Ro
                 transition:   isCurrent ? 'width .5s ease' : undefined,
               }} />
             </div>
-            <span style={{ width: 54, flexShrink: 0, textAlign: 'right', fontFamily: F.display, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: gold ? GOLD_INK : bad ? C.amber : C.textPrimary }}>
+            <span style={{ width: 54, flexShrink: 0, textAlign: 'right', fontFamily: F.display, fontSize: 13, fontWeight: gold ? 800 : 600, fontVariantNumeric: 'tabular-nums', color: gold ? GOLD_INK : bad ? C.amber : C.textPrimary }}>
               {fmtSplitTime(split.seconds)}
             </span>
           </div>
@@ -266,7 +257,7 @@ const PlanRows = ({ splits, plan, unitMeters, suffix, golds, flagged, onSplitTap
         const planned = planSecondsBetween(plan, split.startDistance, isCurrent ? split.endDistance : split.startDistance + split.distance)
         const gold    = golds?.has(split.index) ?? false
         const bad     = flagged?.has(split.index) ?? false
-        const ink     = (color: string) => gold ? onGold(color) : color
+        const ink     = (color: string) => gold ? GOLD_INK : color
         const tap     = tapProps(split, onSplitTap)
 
         return (
@@ -280,16 +271,16 @@ const PlanRows = ({ splits, plan, unitMeters, suffix, golds, flagged, onSplitTap
               {splitLabel(split, unitMeters, suffix)}
               {bad && <FlagMark />}
             </span>
-            <span style={{ ...col(52), ...num, color: ink(C.textTertiary) }}>
+            <span style={{ ...col(52), ...num, color: ink(C.textTertiary), fontWeight: gold ? 600 : undefined, opacity: gold ? 0.8 : undefined }}>
               {fmtSplitTime(planned)}
             </span>
             <span style={{ ...col(54), ...num, fontWeight: gold ? 800 : 600, color: bad ? C.amber : ink(C.textPrimary) }}>
               {fmtSplitTime(split.seconds)}
             </span>
-            <span style={{ ...col(54), ...num, fontWeight: 700, color: ink(delta === null ? C.textTertiary : deltaColor(delta)) }}>
+            <span style={{ ...col(54), ...num, fontWeight: gold ? 800 : 700, color: ink(delta === null ? C.textTertiary : deltaColor(delta)) }}>
               {delta === null ? '--' : fmtDelta(delta)}
             </span>
-            <span style={{ ...col(60), ...num, fontWeight: 700, color: ink(total === null || delta === null ? C.textTertiary : totalColor(total, delta)) }}>
+            <span style={{ ...col(60), ...num, fontWeight: gold ? 800 : 700, color: ink(total === null || delta === null ? C.textTertiary : totalColor(total, delta)) }}>
               {total === null ? '--' : fmtDelta(total)}
             </span>
           </div>

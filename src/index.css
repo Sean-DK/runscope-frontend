@@ -85,13 +85,16 @@ body {
   isolation: isolate;
   background:
     repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 1px, rgba(0,0,0,.05) 1px 3px),
-    linear-gradient(100deg, #7a5a12 0%, #d9b24a 18%, #fff1b8 34%, #e0b84f 50%, #9c7420 68%, #e8c25c 84%, #fbe7a1 100%);
+    /* The darker bands are kept light enough for dark text to read on them */
+    linear-gradient(100deg, #b08a2e 0%, #e3c062 18%, #fff1b8 34%, #e6c25a 50%, #c29a3c 68%, #ecca6a 84%, #fbe7a1 100%);
   box-shadow:
     inset 0 1px 0 rgba(255,250,220,.75),
     inset 0 -1px 0 rgba(90,60,5,.55),
     0 0 14px rgba(232,194,92,.28);
 }
 .rs-gold > * { position: relative; z-index: 1; }
+/* Stamped into the metal: a faint light edge under dark ink keeps it crisp on every band */
+.rs-gold { text-shadow: 0 1px 0 rgba(255,246,214,.55); }
 .rs-gold::after {
   content: '';
   position: absolute;
