@@ -20,6 +20,25 @@ export const CANCEL_REASONS: { value: CancelReason; label: string }[] = [
   { value: 'Other',    label: 'Other' },
 ]
 
+// How a runner plans to spread their target time over the course
+export type PaceStrategy =
+  | 'Even'       // same pace the whole way
+  | 'Negative'   // start easier, finish faster
+  | 'Positive'   // go out quicker, hang on late
+
+export const PACE_STRATEGIES: { value: PaceStrategy; label: string; hint: string }[] = [
+  { value: 'Even',     label: 'Even',     hint: 'Same pace the whole way' },
+  { value: 'Negative', label: 'Negative', hint: 'Start easier, finish faster' },
+  { value: 'Positive', label: 'Positive', hint: 'Go out quicker, hang on late' },
+]
+
+// What a runner is racing against, chosen before the start
+export interface RaceGoals {
+  targetTimeSeconds?: number | null
+  prTimeSeconds?:     number | null
+  paceStrategy?:      PaceStrategy | null   // only sent with a target time
+}
+
 export interface EventLocation {
   coordinates: [number, number]  // [lng, lat]
   timestamp: string              // ISO
@@ -43,6 +62,7 @@ export interface RaceEvent {
   lastLocation: EventLocation | null
   targetTimeSeconds: number | null
   prTimeSeconds: number | null
+  paceStrategy: PaceStrategy | null  // set whenever there's a target time
 }
 
 // Buffered location point stored in IndexedDB when offline

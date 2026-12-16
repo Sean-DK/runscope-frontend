@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RaceEvent, CANCEL_REASONS, EventLocation } from '../types'
 import { eventsApi } from '../api'
-import { computeSplits, splitUnitMeters } from '../../spectator/utils/splits'
+import { computeSplits, pacePlanFor, splitUnitMeters } from '../../spectator/utils/splits'
 import { SplitsList } from '../../spectator/components/SplitsList'
 import { C, F, screenPad } from '../../../shared/ds'
 import { hapticLight } from '../../../shared/utils/haptics'
@@ -139,7 +139,7 @@ export const PastEventDetail = ({ event }: Props) => {
       {/* Splits */}
       {splits.length > 0 && (
         <div style={{ margin: `16px ${screenPad}px 0`, padding: '14px 16px 16px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
-          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} />
+          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} plan={pacePlanFor(event)} />
         </div>
       )}
 

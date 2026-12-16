@@ -1,5 +1,5 @@
 import { fetchClient } from '../../shared/utils/fetchClient'
-import { RaceEvent } from '../events/types'
+import { RaceEvent, RaceGoals } from '../events/types'
 import { RaceGroup } from './types'
 
 export const groupsApi = {
@@ -10,13 +10,14 @@ export const groupsApi = {
   // Join a group race using any of its runners' event codes.
   // Creates (and returns) a new event for the current user.
   // Pass routeId to race one of your own routes instead of the host's course.
-  join: async (eventCode: string, targetTimeSeconds?: number, prTimeSeconds?: number, routeId?: string): Promise<RaceEvent> => {
+  join: async (eventCode: string, goals: RaceGoals = {}, routeId?: string): Promise<RaceEvent> => {
     return fetchClient<RaceEvent>('/api/groups/join', {
       method: 'POST',
       body: {
         eventCode,
-        targetTimeSeconds: targetTimeSeconds ?? null,
-        prTimeSeconds:     prTimeSeconds ?? null,
+        targetTimeSeconds: goals.targetTimeSeconds ?? null,
+        prTimeSeconds:     goals.prTimeSeconds ?? null,
+        paceStrategy:      goals.paceStrategy ?? null,
         routeId:           routeId ?? null,
       },
     })

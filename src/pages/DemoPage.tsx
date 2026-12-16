@@ -148,6 +148,7 @@ export const DemoPage = () => {
       cancelReason:      undefined,
       targetTimeSeconds: 9 * 3600 + 30 * 60, // 9:30:00 target
       prTimeSeconds:     10 * 3600 + 15 * 60, // 10:15:00 PR
+      paceStrategy:      'Negative' as const,
       createdAt:         new Date().toISOString(),
       startedAt,
       finishedAt,

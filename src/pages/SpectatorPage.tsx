@@ -103,6 +103,7 @@ export const SpectatorPage = () => {
             lastLocation: null,
             targetTimeSeconds: null,
             prTimeSeconds: null,
+            paceStrategy: null,
           })
 
           applyLocationUpdate({

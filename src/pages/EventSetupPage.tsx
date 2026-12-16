@@ -5,6 +5,8 @@ import { useUnits } from '../shared/hooks/useUnits'
 import { routesApi } from '../features/routes/api'
 import { Route } from '../features/routes/types'
 import { eventsApi } from '../features/events/api'
+import { PACE_STRATEGIES, PaceStrategy } from '../features/events/types'
+import { planSecondsBetween, splitUnitMeters } from '../features/spectator/utils/splits'
 import { groupsApi } from '../features/groups/api'
 import { GroupIcon } from '../features/events/components/GroupRaceCard'
 import { fetchClient } from '../shared/utils/fetchClient'
@@ -222,19 +224,107 @@ const PrChips = ({
   </div>
 )
 
+// ── Pace strategy ──────────────────────────────────────────
+const fmtPace = (seconds: number): string => {
+  const total = Math.round(seconds)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+// What the plan works out to on this course: the first and last split's pace
+const strategyPreview = (strategy: PaceStrategy, targetSeconds: number, distance: number, useMetric: boolean): string => {
+  const unit   = splitUnitMeters(useMetric)
+  const plan   = { goal: 'target' as const, totalSeconds: targetSeconds, strategy, totalDistance: distance }
+  const leg    = Math.min(unit, distance)
+  const pace   = (from: number) => planSecondsBetween(plan, from, from + leg) * (unit / leg)
+  const suffix = useMetric ? '/km' : '/mi'
+  const first  = fmtPace(pace(0))
+  const last   = fmtPace(pace(distance - leg))
+  return first === last ? `${first}${suffix} all the way` : `${first} to ${last}${suffix}`
+}
+
+const PaceStrategyPicker = ({
+  value,
+  onChange,
+  targetSeconds,
+  distance,
+  useMetric,
+}: {
+  value:         PaceStrategy
+  onChange:      (strategy: PaceStrategy) => void
+  targetSeconds: number | null   // nothing to pace until there's a target
+  distance:      number
+  useMetric:     boolean
+}) => {
+  const enabled = !!targetSeconds
+  const current = PACE_STRATEGIES.find((s) => s.value === value)!
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, opacity: enabled ? 1 : 0.4, transition: 'opacity .2s' }}>
+      <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: 0, textAlign: 'center' }}>
+        Pace strategy
+      </p>
+      <div role="radiogroup" style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 100, background: C.surface, border: `1px solid ${C.hairline}` }}>
+        {PACE_STRATEGIES.map((s) => {
+          const selected = s.value === value
+          return (
+            <button
+              key={s.value}
+              role="radio"
+              aria-checked={selected}
+              disabled={!enabled}
+              onClick={() => {
+                if (selected) return
+                hapticLight()
+                onChange(s.value)
+              }}
+              style={{
+                flex:         1,
+                padding:      '8px 0',
+                borderRadius: 100,
+                border:       'none',
+                background:   selected ? C.voltSoft : 'transparent',
+                color:        selected ? C.volt : C.textSecondary,
+                fontFamily:   F.ui,
+                fontSize:     13,
+                fontWeight:   700,
+                cursor:       enabled ? 'pointer' : 'default',
+                transition:   'background .15s, color .15s',
+              }}
+            >
+              {s.label}
+            </button>
+          )
+        })}
+      </div>
+      <p style={{ fontFamily: F.ui, fontSize: 12.5, color: C.textSecondary, margin: 0, textAlign: 'center', minHeight: 17 }}>
+        {current.hint}
+        {targetSeconds && distance > 0 && (
+          <span style={{ color: C.textTertiary }}> · {strategyPreview(value, targetSeconds, distance, useMetric)}</span>
+        )}
+      </p>
+    </div>
+  )
+}
+
 // ── Step 2: Target time ────────────────────────────────────
 const TargetTimeStep = ({
   prs,
   initial,
+  initialStrategy,
+  distance,
+  useMetric,
   onNext,
   onBack,
   onSkip,
 }: {
-  prs:     PersonalRecord[]
-  initial: number | null
-  onNext:  (seconds: number | null) => void
-  onBack:  () => void
-  onSkip:  () => void
+  prs:             PersonalRecord[]
+  initial:         number | null
+  initialStrategy: PaceStrategy
+  distance:        number          // the course being raced, for the pace preview
+  useMetric:       boolean
+  onNext:          (seconds: number | null, strategy: PaceStrategy) => void
+  onBack:          () => void
+  onSkip:          () => void
 }) => {
   const toDigits = (seconds: number): number[] => {
     const h = Math.floor(seconds / 3600)
@@ -248,6 +338,7 @@ const TargetTimeStep = ({
   const [s1, s2, m1, m2, h1, h2] = digits
   const totalSeconds = parseInt(`${h2}${h1}`) * 3600 + parseInt(`${m2}${m1}`) * 60 + parseInt(`${s2}${s1}`)
   const isValid = totalSeconds > 0
+  const [strategy, setStrategy] = useState<PaceStrategy>(initialStrategy)
 
   return (
     <StepShell title="Target time" subtitle="Optional - set a goal to race against." onBack={onBack}>
@@ -266,6 +357,14 @@ const TargetTimeStep = ({
 
       <TimeDisplay digits={digits} />
 
+      <PaceStrategyPicker
+        value={strategy}
+        onChange={setStrategy}
+        targetSeconds={isValid ? totalSeconds : null}
+        distance={distance}
+        useMetric={useMetric}
+      />
+
       <TimeKeypad
         digits={digits}
         onPush={(d) => setDigits((prev) => [d, ...prev.slice(0, 5)])}
@@ -276,7 +375,7 @@ const TargetTimeStep = ({
         <button
           onClick={() => {
             hapticMedium()
-            onNext(isValid ? totalSeconds : null)
+            onNext(isValid ? totalSeconds : null, strategy)
           }}
           style={{
             padding:      '15px',
@@ -377,6 +476,7 @@ const ConfirmStep = ({
   route,
   targetTimeSeconds,
   prTimeSeconds,
+  paceStrategy,
   groupLabel,
   useMetric,
   isStarting,
@@ -388,6 +488,7 @@ const ConfirmStep = ({
   route:             Route
   targetTimeSeconds: number | null
   prTimeSeconds:     number | null
+  paceStrategy:      PaceStrategy
   groupLabel:        string | null
   useMetric:         boolean
   isStarting:        boolean
@@ -403,6 +504,7 @@ const ConfirmStep = ({
       <SummaryRow label="Distance" value={formatDistance(route.totalDistance, useMetric)} />
       {groupLabel && <SummaryRow label="Group race" value={groupLabel} highlight />}
       <SummaryRow label="Target time" value={targetTimeSeconds ? fmtTime(targetTimeSeconds) : '--'} highlight={!!targetTimeSeconds} />
+      {targetTimeSeconds && <SummaryRow label="Pace strategy" value={`${paceStrategy} split`} highlight />}
       <SummaryRow label="Shared PR" value={prTimeSeconds ? fmtTime(prTimeSeconds) : '--'} highlight={!!prTimeSeconds} />
     </div>
 
@@ -665,6 +767,7 @@ export const EventSetupPage = () => {
   const [step, setStep]                         = useState<Step>('setup')
   const [targetTimeSeconds, setTargetTime]      = useState<number | null>(null)
   const [prTimeSeconds, setPrTime]              = useState<number | null>(null)
+  const [paceStrategy, setPaceStrategy]         = useState<PaceStrategy>('Even')
   const [openToGroup, setOpenToGroup]           = useState(false)
   const [groupHost, setGroupHost]               = useState<{ name: string; runnerCount: number } | null>(null)
   // Joining: race the host's course, or one of your own (e.g. a 10K alongside a half)
@@ -717,10 +820,11 @@ export const EventSetupPage = () => {
   const raceRoute = isJoining && courseChoice === 'own' ? ownRoute : route
 
   const handleStart = () => {
+    const goals = { targetTimeSeconds, prTimeSeconds, paceStrategy: targetTimeSeconds ? paceStrategy : null }
     if (groupCode) {
-      joinGroup(groupCode, targetTimeSeconds ?? undefined, prTimeSeconds ?? undefined, ownRoute?.id)
+      joinGroup(groupCode, goals, ownRoute?.id)
     } else if (routeId) {
-      startEvent(routeId, targetTimeSeconds ?? undefined, prTimeSeconds ?? undefined, openToGroup)
+      startEvent(routeId, goals, openToGroup)
     }
   }
 
@@ -757,7 +861,10 @@ export const EventSetupPage = () => {
       <TargetTimeStep
         prs={prs}
         initial={targetTimeSeconds}
-        onNext={(s) => { setTargetTime(s); setStep('pr') }}
+        initialStrategy={paceStrategy}
+        distance={(raceRoute ?? route).totalDistance}
+        useMetric={useMetric}
+        onNext={(s, strategy) => { setTargetTime(s); setPaceStrategy(strategy); setStep('pr') }}
         onBack={() => setStep('setup')}
         onSkip={() => { setTargetTime(null); setStep('pr') }}
       />
@@ -782,6 +889,7 @@ export const EventSetupPage = () => {
         route={raceRoute ?? route}
         targetTimeSeconds={targetTimeSeconds}
         prTimeSeconds={prTimeSeconds}
+        paceStrategy={paceStrategy}
         groupLabel={groupLabel}
         useMetric={useMetric}
         isStarting={isStarting}

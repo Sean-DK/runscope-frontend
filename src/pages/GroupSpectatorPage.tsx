@@ -196,6 +196,7 @@ const DEV_GROUP: RaceGroup = {
     endedAt:           null,
     targetTimeSeconds: null,
     prTimeSeconds:     null,
+    paceStrategy:      null,
     lastLocation:      null,
     route:             DEV_ROUTE,
   })),

@@ -6,7 +6,7 @@ import { useOfflineBuffer } from './useOfflineBuffer'
 import { eventsApi } from '../api'
 import { groupsApi } from '../../groups/api'
 import { ApiError, apiErrorMessage } from '../../../shared/utils/fetchClient'
-import { CancelReason, EventLocation } from '../types'
+import { CancelReason, EventLocation, RaceGoals } from '../types'
 import { getOrderedRouteCoordinates, projectDistanceAlongRoute } from '../../routes/utils/routeGeometry'
 import { Capacitor } from '@capacitor/core'
 import { Haptics } from '@capacitor/haptics'
@@ -248,15 +248,14 @@ export const useEventHost = () => {
 
   const startEvent = useCallback(async (
     routeId: string,
-    targetTimeSeconds?: number,
-    prTimeSeconds?: number,
+    goals: RaceGoals = {},
     openToGroup = false,
   ) => {
     store.setStarting(true)
     store.setError(null)
     setCanResume(false)
     try {
-      const event = await eventsApi.create(routeId, targetTimeSeconds, prTimeSeconds, openToGroup)
+      const event = await eventsApi.create(routeId, goals, openToGroup)
       debugLog(`startEvent() called - event Id is ${event.id}`)
       store.setActiveEvent(event)
       resetDistanceTracking()
@@ -270,12 +269,12 @@ export const useEventHost = () => {
   }, [store, handlePosition])
 
   // Join someone else's group race - creates our own event on their course
-  const joinGroup = useCallback(async (eventCode: string, targetTimeSeconds?: number, prTimeSeconds?: number, routeId?: string) => {
+  const joinGroup = useCallback(async (eventCode: string, goals: RaceGoals = {}, routeId?: string) => {
     store.setStarting(true)
     store.setError(null)
     setCanResume(false)
     try {
-      const event = await groupsApi.join(eventCode, targetTimeSeconds, prTimeSeconds, routeId)
+      const event = await groupsApi.join(eventCode, goals, routeId)
       debugLog(`joinGroup() called - joined ${eventCode}, event Id is ${event.id}`)
       store.setActiveEvent(event)
       resetDistanceTracking()

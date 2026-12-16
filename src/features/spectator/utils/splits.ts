@@ -1,4 +1,4 @@
-import { EventLocation, RaceEvent } from '../../events/types'
+import { EventLocation, PaceStrategy, RaceEvent } from '../../events/types'
 
 export const MILE = 1609.344
 export const KM   = 1000
@@ -10,9 +10,11 @@ const MIN_CURRENT_PACE_METERS = 50
 
 export interface Split {
   index:              number        // 1-based
+  startDistance:      number        // meters from the start where this split begins
   endDistance:        number        // meters from the start where this split ends (or will end)
   distance:           number        // meters covered in this split
   seconds:            number        // time spent on it so far
+  trackedSeconds:     number        // time taken to cover `distance`, as of the last GPS fix
   paceSecondsPerUnit: number | null // per mile or km, matching the unit asked for
   state:              'complete' | 'final' | 'current'
 }
@@ -73,9 +75,11 @@ export const computeSplits = (
       const seconds = (crossT - lastCrossT) / 1000
       splits.push({
         index:              splits.length + 1,
+        startDistance:      boundary - unitMeters,
         endDistance:        boundary,
         distance:           unitMeters,
         seconds,
+        trackedSeconds:     seconds,
         paceSecondsPerUnit: seconds,
         state:              'complete',
       })
@@ -94,9 +98,11 @@ export const computeSplits = (
       const seconds = (last.t - lastCrossT) / 1000
       splits.push({
         index:              splits.length + 1,
+        startDistance:      boundary - unitMeters,
         endDistance:        last.d,
         distance:           remainder,
         seconds,
+        trackedSeconds:     seconds,
         paceSecondsPerUnit: seconds / (remainder / unitMeters),
         state:              'final',
       })
@@ -106,15 +112,77 @@ export const computeSplits = (
     const seconds = Math.max(0, (Math.min(nowMs, untilMs ?? nowMs) - lastCrossT) / 1000)
     splits.push({
       index:              splits.length + 1,
+      startDistance:      boundary - unitMeters,
       endDistance:        boundary,
       distance:           Math.max(0, remainder),
       seconds,
+      // Measured to the last fix rather than now, so the gap between
+      // fixes doesn't read as the runner slowing down
+      trackedSeconds:     Math.max(0, (last.t - lastCrossT) / 1000),
       paceSecondsPerUnit: remainder >= MIN_CURRENT_PACE_METERS ? seconds / (remainder / unitMeters) : null,
       state:              'current',
     })
   }
 
   return splits
+}
+
+// ── Pacing against a goal ──────────────────────────────────
+
+// How much a positive or negative split shifts the pace: the two halves of
+// the race differ by this fraction of the average pace (3% on a 30:00
+// 5 mile is roughly 15:13 then 14:47). Pace changes gradually from start
+// to finish rather than jumping at halfway.
+export const STRATEGY_SWING = 0.03
+
+export interface PacePlan {
+  goal:          'target' | 'pr'   // which time the runner is racing against
+  totalSeconds:  number
+  strategy:      PaceStrategy      // a PR is always paced even
+  totalDistance: number            // meters
+}
+
+// Target time first, then PR. Nothing to pace against without either.
+export const pacePlanFor = (
+  event: Pick<RaceEvent, 'targetTimeSeconds' | 'prTimeSeconds' | 'paceStrategy' | 'route'>,
+): PacePlan | null => {
+  const totalDistance = event.route.totalDistance
+  if (!totalDistance) return null
+  if (event.targetTimeSeconds) {
+    return { goal: 'target', totalSeconds: event.targetTimeSeconds, strategy: event.paceStrategy ?? 'Even', totalDistance }
+  }
+  if (event.prTimeSeconds) {
+    return { goal: 'pr', totalSeconds: event.prTimeSeconds, strategy: 'Even', totalDistance }
+  }
+  return null
+}
+
+// Seconds the plan allows to reach `meters` from the start. Pace runs in a
+// straight line from (1 ± swing) at the start to (1 ∓ swing) at the finish,
+// so this is the area under that line - which always adds up to exactly the
+// goal time at the finish.
+export const planSecondsAt = (plan: PacePlan, meters: number): number => {
+  const x    = Math.min(1, Math.max(0, meters / plan.totalDistance))
+  const sign = plan.strategy === 'Positive' ? 1 : plan.strategy === 'Negative' ? -1 : 0
+  return plan.totalSeconds * (x + sign * STRATEGY_SWING * (x * x - x))
+}
+
+// Seconds the plan allows for a stretch of the course
+export const planSecondsBetween = (plan: PacePlan, from: number, to: number): number =>
+  planSecondsAt(plan, to) - planSecondsAt(plan, from)
+
+// How far off the plan a split is: positive is slower, negative is faster.
+// Null for a split that's only just begun.
+export const splitDelta = (plan: PacePlan, split: Split): number | null => {
+  if (split.state === 'current' && split.distance < MIN_CURRENT_PACE_METERS) return null
+  const planned = planSecondsBetween(plan, split.startDistance, split.startDistance + split.distance)
+  return split.trackedSeconds - planned
+}
+
+// Ahead or behind the plan overall, as of the latest GPS fix
+export const overallDelta = (plan: PacePlan, splits: Split[]): number | null => {
+  const deltas = splits.map((s) => splitDelta(plan, s)).filter((d): d is number => d !== null)
+  return deltas.length ? deltas.reduce((a, b) => a + b, 0) : null
 }
 
 // Adds a live point to a track, ignoring anything that isn't newer than what we have

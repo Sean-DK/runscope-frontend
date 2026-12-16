@@ -1,4 +1,4 @@
-import { CancelReason, EventLocation, EventStatus, RaceEvent } from '../events/types'
+import { CancelReason, EventLocation, EventStatus, PaceStrategy, RaceEvent } from '../events/types'
 import { Route } from '../routes/types'
 
 // One runner in a group race, as spectators see them
@@ -14,6 +14,7 @@ export interface GroupRunner {
   endedAt: string | null
   targetTimeSeconds: number | null
   prTimeSeconds: number | null
+  paceStrategy: PaceStrategy | null
   lastLocation: EventLocation | null
   route: Route              // the host's course, or their own (e.g. a 10K alongside a half)
 }
@@ -41,4 +42,5 @@ export const runnerToEvent = (runner: GroupRunner, group: RaceGroup): RaceEvent 
   lastLocation:      runner.lastLocation,
   targetTimeSeconds: runner.targetTimeSeconds,
   prTimeSeconds:     runner.prTimeSeconds,
+  paceStrategy:      runner.paceStrategy,
 })

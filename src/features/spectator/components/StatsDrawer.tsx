@@ -3,7 +3,7 @@ import { CANCEL_REASONS, EventLocation, RaceEvent } from '../../events/types'
 import { ConnectionStatus, SpectatorStats } from '../types'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { hapticLight } from '../../../shared/utils/haptics'
-import { computeSplits, splitUnitMeters } from '../utils/splits'
+import { computeSplits, pacePlanFor, splitUnitMeters } from '../utils/splits'
 import { SplitsList } from './SplitsList'
 
 const MILE = 1609.344
@@ -121,6 +121,7 @@ export const StatsDrawer = ({
     () => history ? computeSplits(history, event, unitMeters, now, nowMs) : null,
     [history, event, unitMeters, now, nowMs],
   )
+  const pacePlan = useMemo(() => pacePlanFor(event), [event])
 
   const isPending   = event.status === 'Pending'
   const isCancelled = event.status === 'Cancelled'
@@ -396,18 +397,26 @@ export const StatsDrawer = ({
 
               {activeTab === 'splits' && (
                 <div
-                  ref={splitsRef}
                   onClick={(e) => e.stopPropagation()}
                   style={{
+                    // As a tab it matches the stat grid's height and only the rows scroll
                     height:    hasTabs ? gridHeight ?? 280 : undefined,
                     maxHeight: hasTabs ? undefined : 300,
-                    overflowY: 'auto',
+                    overflowY: hasTabs ? 'hidden' : 'auto',
                     boxSizing: 'border-box',
                     padding:   `${hasTabs ? 16 : 4}px ${screenPad}px 16px`,
                     cursor:    'default',
                   }}
                 >
-                  <SplitsList splits={splits!} useMetric={useMetric} unitMeters={unitMeters} showTitle={!hasTabs} />
+                  <SplitsList
+                    splits={splits!}
+                    useMetric={useMetric}
+                    unitMeters={unitMeters}
+                    plan={pacePlan}
+                    showTitle={!hasTabs}
+                    scroll={hasTabs}
+                    listRef={splitsRef}
+                  />
                 </div>
               )}
             </div>
