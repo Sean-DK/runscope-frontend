@@ -270,12 +270,12 @@ export const useEventHost = () => {
   }, [store, handlePosition])
 
   // Join someone else's group race - creates our own event on their course
-  const joinGroup = useCallback(async (eventCode: string, targetTimeSeconds?: number, prTimeSeconds?: number) => {
+  const joinGroup = useCallback(async (eventCode: string, targetTimeSeconds?: number, prTimeSeconds?: number, routeId?: string) => {
     store.setStarting(true)
     store.setError(null)
     setCanResume(false)
     try {
-      const event = await groupsApi.join(eventCode, targetTimeSeconds, prTimeSeconds)
+      const event = await groupsApi.join(eventCode, targetTimeSeconds, prTimeSeconds, routeId)
       debugLog(`joinGroup() called - joined ${eventCode}, event Id is ${event.id}`)
       store.setActiveEvent(event)
       resetDistanceTracking()

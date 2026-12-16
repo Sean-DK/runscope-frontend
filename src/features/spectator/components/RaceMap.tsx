@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import Map, { Layer, MapRef, Marker, Source } from 'react-map-gl/mapbox'
 import { Feature, LineString } from 'geojson'
 import { RacerMarker } from './RacerMarker'
@@ -21,10 +21,11 @@ export interface MapRunner {
   color?:            string
   label?:            string
   initial?:          string
+  route?:            Route   // the course they're on, if not the one drawn (mixed-distance groups)
 }
 
 interface RaceMapProps {
-  route:            Route
+  route:            Route              // the course drawn - the selected runner's
   runners:          MapRunner[]
   selectedId:       string | null      // the runner the camera follows
   mapMode:          MapMode
@@ -104,15 +105,29 @@ export const RaceMap = ({
   const traversedForIdRef    = useRef<string | null>(null)
   const lastDistanceRef      = useRef(0)
 
-  const allCoords = useMemo(() => getOrderedRouteCoordinates(route), [route])
+  // Course geometry, worked out once per route object
+  const coordsCache = useRef(new WeakMap<Route, [number, number][]>())
+  const coordsFor = (r: Route): [number, number][] => {
+    let coords = coordsCache.current.get(r)
+    if (!coords) {
+      coords = getOrderedRouteCoordinates(r)
+      coordsCache.current.set(r, coords)
+    }
+    return coords
+  }
 
-  // Snap each runner onto the course so GPS jitter doesn't put them in a hedge
-  const displayRunners = runners.map((runner) => ({
-    ...runner,
-    displayPosition: runner.position && allCoords.length > 1
-      ? snapToRoute(runner.position, allCoords, 20, runner.distanceFromStart ?? 0, 1000)
-      : runner.position,
-  }))
+  const allCoords = coordsFor(route)
+
+  // Snap each runner onto their own course so GPS jitter doesn't put them in a hedge
+  const displayRunners = runners.map((runner) => {
+    const coords = runner.route ? coordsFor(runner.route) : allCoords
+    return {
+      ...runner,
+      displayPosition: runner.position && coords.length > 1
+        ? snapToRoute(runner.position, coords, 20, runner.distanceFromStart ?? 0, 1000)
+        : runner.position,
+    }
+  })
 
   const selected = displayRunners.find((r) => r.id === selectedId) ?? null
   const followPosition = selected?.displayPosition ?? null

@@ -9,6 +9,7 @@ import { RunnerSwitcher, RUNNER_SWITCHER_HEIGHT } from '../features/spectator/co
 import { groupsApi } from '../features/groups/api'
 import { eventsApi } from '../features/events/api'
 import { RaceGroup } from '../features/groups/types'
+import { Route } from '../features/routes/types'
 import { getOrderedRouteCoordinates } from '../features/routes/utils/routeGeometry'
 import { haversineDistance } from '../features/events/hooks/useGeolocation'
 import { C, F } from '../shared/ds'
@@ -102,10 +103,10 @@ export const GroupSpectatorPage = () => {
   return (
     <div style={{ height: '100dvh', position: 'relative', overflow: 'hidden', backgroundColor: C.base }}>
 
-      {/* Full-screen map with every runner */}
+      {/* Full-screen map with every runner - only the selected runner's course is drawn */}
       <div style={{ position: 'absolute', inset: 0 }}>
         <RaceMap
-          route={route}
+          route={selected.event.route}
           runners={runners.map((r) => ({
             id:                r.eventId,
             position:          r.position,
@@ -114,6 +115,7 @@ export const GroupSpectatorPage = () => {
             color:             r.color,
             label:             r.runnerName,
             initial:           r.runnerName.slice(0, 1).toUpperCase(),
+            route:             r.event.route,
           }))}
           selectedId={selected.eventId}
           mapMode={mapMode}
@@ -126,7 +128,7 @@ export const GroupSpectatorPage = () => {
       </div>
 
       <SpectatorTopBar
-        title={route.name}
+        title={selected.event.route.name}
         subtitle={`${runners.length} ${runners.length === 1 ? 'runner' : 'runners'}`}
         badge={badgeForGroup(runners.map((r) => r.event.status))}
         connectionStatus={connectionStatus}
@@ -162,25 +164,27 @@ export const GroupSpectatorPage = () => {
 // ── Dev fallback ───────────────────────────────────────────
 // Mirrors SpectatorPage's dev mode: when there's no backend, fake a
 // three-runner group and move everyone along the course at different paces.
+const DEV_ROUTE: Route = {
+  id: 'dev-route',
+  name: 'Morning Half Marathon',
+  waypoints: [
+    { id: 'wp1', coordinates: [-0.1276, 51.5074], order: 0 },
+    { id: 'wp2', coordinates: [-0.1200, 51.5200], order: 1 },
+    { id: 'wp3', coordinates: [-0.1050, 51.5250], order: 2 },
+  ],
+  segments: [
+    { fromWaypointId: 'wp1', toWaypointId: 'wp2', distance: 0, path: [[-0.1276, 51.5074], [-0.1240, 51.5120], [-0.1200, 51.5200]] },
+    { fromWaypointId: 'wp2', toWaypointId: 'wp3', distance: 0, path: [[-0.1200, 51.5200], [-0.1130, 51.5230], [-0.1050, 51.5250]] },
+  ],
+  totalDistance: 3200,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+}
+
 const DEV_GROUP: RaceGroup = {
   id: 'dev-group',
   hostEventId: 'dev-runner-1',
-  route: {
-    id: 'dev-route',
-    name: 'Morning Half Marathon',
-    waypoints: [
-      { id: 'wp1', coordinates: [-0.1276, 51.5074], order: 0 },
-      { id: 'wp2', coordinates: [-0.1200, 51.5200], order: 1 },
-      { id: 'wp3', coordinates: [-0.1050, 51.5250], order: 2 },
-    ],
-    segments: [
-      { fromWaypointId: 'wp1', toWaypointId: 'wp2', distance: 0, path: [[-0.1276, 51.5074], [-0.1240, 51.5120], [-0.1200, 51.5200]] },
-      { fromWaypointId: 'wp2', toWaypointId: 'wp3', distance: 0, path: [[-0.1200, 51.5200], [-0.1130, 51.5230], [-0.1050, 51.5250]] },
-    ],
-    totalDistance: 3200,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
+  route: DEV_ROUTE,
   runners: ['Sam R.', 'Alex M.', 'Jordan K.'].map((name, i) => ({
     eventId:           `dev-runner-${i + 1}`,
     runnerName:        name,
@@ -193,6 +197,7 @@ const DEV_GROUP: RaceGroup = {
     targetTimeSeconds: null,
     prTimeSeconds:     null,
     lastLocation:      null,
+    route:             DEV_ROUTE,
   })),
 }
 
@@ -205,7 +210,7 @@ const startDevSimulation = (
   setConnectionStatus('Connected')
   setGroup(DEV_GROUP)
 
-  const coords = getOrderedRouteCoordinates(DEV_GROUP.route)
+  const coords = getOrderedRouteCoordinates(DEV_ROUTE)
   const cumDists = coords.map((_, i) =>
     coords.slice(1, i + 1).reduce((sum, c, j) => sum + haversineDistance(coords[j], c), 0))
   const total = cumDists[cumDists.length - 1]

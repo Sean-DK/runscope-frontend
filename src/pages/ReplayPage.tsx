@@ -15,7 +15,6 @@ import { eventsApi } from '../features/events/api'
 import { RaceEvent } from '../features/events/types'
 import { groupsApi } from '../features/groups/api'
 import { runnerToEvent } from '../features/groups/types'
-import { Route } from '../features/routes/types'
 import { useUnits } from '../shared/hooks/useUnits'
 import { C, F, runnerColor } from '../shared/ds'
 
@@ -29,7 +28,6 @@ interface ReplayRunner {
 }
 
 interface ReplayData {
-  route:   Route
   runners: ReplayRunner[]
 }
 
@@ -65,7 +63,6 @@ export const ReplayPage = ({ mode }: { mode: 'event' | 'group' }) => {
         const group  = await groupsApi.getById(id)
         const tracks = await Promise.all(group.runners.map((r) => eventsApi.getLocations(r.eventId)))
         return {
-          route:   group.route,
           runners: group.runners.map((runner, i) => ({
             eventId:    runner.eventId,
             runnerName: runner.runnerName,
@@ -89,7 +86,6 @@ export const ReplayPage = ({ mode }: { mode: 'event' | 'group' }) => {
 
       const track = buildTrack(await eventsApi.getLocations(event.id))
       return {
-        route:   event.route,
         runners: [{ eventId: event.id, runnerName: '', isHost: true, color: C.volt, event, track }],
       }
     }
@@ -164,13 +160,15 @@ export const ReplayPage = ({ mode }: { mode: 'event' | 'group' }) => {
     <div style={{ height: '100dvh', position: 'relative', overflow: 'hidden', backgroundColor: C.base }}>
 
       <div style={{ position: 'absolute', inset: 0 }}>
+        {/* Only the selected runner's course is drawn - groups can mix distances */}
         <RaceMap
-          route={data.route}
+          route={selected.event.route}
           runners={frames.map((r) => ({
             id:                r.eventId,
             position:          r.position,
             distanceFromStart: r.stats.distanceFromStart,
             status:            r.event.status,
+            route:             r.event.route,
             ...(isGroup && {
               color:   r.color,
               label:   r.runnerName,
@@ -190,7 +188,7 @@ export const ReplayPage = ({ mode }: { mode: 'event' | 'group' }) => {
       </div>
 
       <SpectatorTopBar
-        title={data.route.name}
+        title={selected.event.route.name}
         subtitle={isGroup ? `${frames.length} ${frames.length === 1 ? 'runner' : 'runners'}` : undefined}
         badge="replay"
         onBack={goBack}

@@ -533,6 +533,118 @@ const GroupToggle = ({ on, onChange }: { on: boolean; onChange: (on: boolean) =>
   </button>
 )
 
+// ── Course choice (joining a group race) ───────────────────
+const RadioDot = ({ on }: { on: boolean }) => (
+  <div style={{
+    width:          20,
+    height:         20,
+    borderRadius:   '50%',
+    border:         `2px solid ${on ? C.volt : C.textTertiary}`,
+    display:        'flex',
+    alignItems:     'center',
+    justifyContent: 'center',
+    flexShrink:     0,
+    transition:     'border-color .15s',
+  }}>
+    {on && <div style={{ width: 10, height: 10, borderRadius: '50%', background: C.volt }} />}
+  </div>
+)
+
+const CourseOption = ({ selected, title, detail, onClick }: {
+  selected: boolean
+  title:    string
+  detail:   string
+  onClick:  () => void
+}) => (
+  <button
+    onClick={() => {
+      if (selected) return
+      hapticLight()
+      onClick()
+    }}
+    role="radio"
+    aria-checked={selected}
+    style={{
+      display:      'flex',
+      alignItems:   'center',
+      gap:          12,
+      width:        '100%',
+      padding:      '14px 16px',
+      borderRadius: 16,
+      border:       `1px solid ${selected ? 'rgba(200,249,78,0.35)' : C.hairline}`,
+      background:   C.surface,
+      cursor:       'pointer',
+      textAlign:    'left',
+      transition:   'border-color .15s',
+    }}
+  >
+    <div style={{ flex: 1 }}>
+      <div style={{ fontFamily: F.ui, fontSize: 14, fontWeight: 600, color: C.textPrimary }}>{title}</div>
+      <div style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary, marginTop: 2, lineHeight: 1.45 }}>{detail}</div>
+    </div>
+    <RadioDot on={selected} />
+  </button>
+)
+
+const MyRoutePicker = ({ routes, selectedId, useMetric, onSelect }: {
+  routes:     Route[] | null
+  selectedId: string | null
+  useMetric:  boolean
+  onSelect:   (id: string) => void
+}) => {
+  if (routes === null) {
+    return <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: 0, textAlign: 'center' }}>Loading your routes...</p>
+  }
+  if (routes.length === 0) {
+    return (
+      <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: 0, textAlign: 'center', lineHeight: 1.5 }}>
+        You don't have any routes yet. Build one from the Routes tab first.
+      </p>
+    )
+  }
+  return (
+    <div style={{ background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16, maxHeight: 248, overflowY: 'auto' }}>
+      {routes.map((r, i) => {
+        const on = r.id === selectedId
+        return (
+          <button
+            key={r.id}
+            onClick={() => {
+              if (on) return
+              hapticLight()
+              onSelect(r.id)
+            }}
+            role="radio"
+            aria-checked={on}
+            style={{
+              display:     'flex',
+              alignItems:  'center',
+              gap:         12,
+              width:       '100%',
+              padding:     '13px 16px',
+              border:      'none',
+              borderTop:   i === 0 ? 'none' : `1px solid ${C.hairline}`,
+              background:  'transparent',
+              cursor:      'pointer',
+              textAlign:   'left',
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontFamily: F.ui, fontSize: 14, fontWeight: 600, color: C.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {r.name}
+              </div>
+              <div style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary, marginTop: 2 }}>
+                {formatDistance(r.totalDistance, useMetric)}
+              </div>
+            </div>
+            <RadioDot on={on} />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 // ── Main Page ──────────────────────────────────────────────
 type Step = 'setup' | 'target' | 'pr' | 'confirm'
 
@@ -555,11 +667,18 @@ export const EventSetupPage = () => {
   const [prTimeSeconds, setPrTime]              = useState<number | null>(null)
   const [openToGroup, setOpenToGroup]           = useState(false)
   const [groupHost, setGroupHost]               = useState<{ name: string; runnerCount: number } | null>(null)
+  // Joining: race the host's course, or one of your own (e.g. a 10K alongside a half)
+  const [courseChoice, setCourseChoice]         = useState<'host' | 'own'>('host')
+  const [myRoutes, setMyRoutes]                 = useState<Route[] | null>(null)
+  const [ownRouteId, setOwnRouteId]             = useState<string | null>(null)
 
   useEffect(() => {
     const loadPrs = fetchClient<PersonalRecord[]>('/api/users/me/prs').catch(() => [])
 
     if (groupCode) {
+      // Their own routes, in case they're racing a different distance
+      routesApi.getAll().then(setMyRoutes).catch(() => setMyRoutes([]))
+
       // Load the group's course via the code the runner was given
       eventsApi.getByCode(groupCode)
         .then(async (event) => {
@@ -593,9 +712,13 @@ export const EventSetupPage = () => {
     if (activeEvent) navigate(`/events/${activeEvent.id}/host`)
   }, [activeEvent, navigate])
 
+  const ownRoute = courseChoice === 'own' ? myRoutes?.find((r) => r.id === ownRouteId) ?? null : null
+  // The course this runner will actually race
+  const raceRoute = isJoining && courseChoice === 'own' ? ownRoute : route
+
   const handleStart = () => {
     if (groupCode) {
-      joinGroup(groupCode, targetTimeSeconds ?? undefined, prTimeSeconds ?? undefined)
+      joinGroup(groupCode, targetTimeSeconds ?? undefined, prTimeSeconds ?? undefined, ownRoute?.id)
     } else if (routeId) {
       startEvent(routeId, targetTimeSeconds ?? undefined, prTimeSeconds ?? undefined, openToGroup)
     }
@@ -656,7 +779,7 @@ export const EventSetupPage = () => {
   if (step === 'confirm') {
     return (
       <ConfirmStep
-        route={route}
+        route={raceRoute ?? route}
         targetTimeSeconds={targetTimeSeconds}
         prTimeSeconds={prTimeSeconds}
         groupLabel={groupLabel}
@@ -696,7 +819,7 @@ export const EventSetupPage = () => {
       {/* Route summary card */}
       <div style={{ padding: '16px 18px', background: C.surface, borderRadius: 16, border: `1px solid ${C.hairline}`, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: 0 }}>
-          {isJoining ? 'Group race course' : 'Selected Route'}
+          {isJoining ? "Host's course" : 'Selected Route'}
         </p>
         <p style={{ fontFamily: F.display, fontSize: 20, fontWeight: 700, color: C.textPrimary, margin: 0 }}>
           {route.name}
@@ -713,12 +836,37 @@ export const EventSetupPage = () => {
 
       {!isJoining && <GroupToggle on={openToGroup} onChange={setOpenToGroup} />}
 
+      {isJoining && (
+        <div role="radiogroup" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: 0 }}>
+            Your course
+          </p>
+          <CourseOption
+            selected={courseChoice === 'host'}
+            title="Race the same course"
+            detail={`${formatDistance(route.totalDistance, useMetric)} · saved to your routes`}
+            onClick={() => setCourseChoice('host')}
+          />
+          <CourseOption
+            selected={courseChoice === 'own'}
+            title="Use one of my routes"
+            detail="Racing a different distance on the day, like a 10K alongside a half."
+            onClick={() => setCourseChoice('own')}
+          />
+          {courseChoice === 'own' && (
+            <MyRoutePicker routes={myRoutes} selectedId={ownRouteId} useMetric={useMetric} onSelect={setOwnRouteId} />
+          )}
+        </div>
+      )}
+
       {/* Info callout */}
       <div style={{ padding: '14px 16px', background: 'rgba(59,130,246,0.08)', borderRadius: 12, border: '1px solid rgba(59,130,246,0.2)' }}>
         <p style={{ fontFamily: F.ui, fontSize: 13, color: '#93c5fd', lineHeight: 1.6, margin: 0 }}>
-          {isJoining
-            ? "You'll get your own event code, and the course will be saved to your routes. Your race clock won't start until you cross the start line."
-            : "Your event starts immediately so spectators can join. Your race clock won't start until you cross the start line."}
+          {!isJoining
+            ? "Your event starts immediately so spectators can join. Your race clock won't start until you cross the start line."
+            : courseChoice === 'own'
+            ? "You'll get your own event code. Spectators see everyone on one map, each on their own course. Your race clock won't start until you cross the start line."
+            : "You'll get your own event code, and the course will be saved to your routes. Your race clock won't start until you cross the start line."}
         </p>
       </div>
 
@@ -726,10 +874,16 @@ export const EventSetupPage = () => {
       <div style={{ marginTop: 'auto' }}>
         <button
           onClick={() => {
+            if (!raceRoute) return
             hapticMedium()
             setStep('target')
           }}
-          style={{ width: '100%', padding: '16px', borderRadius: 14, border: 'none', background: C.volt, color: C.base, fontFamily: F.ui, fontWeight: 700, fontSize: 16, cursor: 'pointer' }}
+          disabled={!raceRoute}
+          style={{
+            width: '100%', padding: '16px', borderRadius: 14, border: 'none',
+            background: raceRoute ? C.volt : C.elevated, color: raceRoute ? C.base : C.textTertiary,
+            fontFamily: F.ui, fontWeight: 700, fontSize: 16, cursor: raceRoute ? 'pointer' : 'default',
+          }}
         >
           Next
         </button>

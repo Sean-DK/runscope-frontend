@@ -9,13 +9,15 @@ export const groupsApi = {
 
   // Join a group race using any of its runners' event codes.
   // Creates (and returns) a new event for the current user.
-  join: async (eventCode: string, targetTimeSeconds?: number, prTimeSeconds?: number): Promise<RaceEvent> => {
+  // Pass routeId to race one of your own routes instead of the host's course.
+  join: async (eventCode: string, targetTimeSeconds?: number, prTimeSeconds?: number, routeId?: string): Promise<RaceEvent> => {
     return fetchClient<RaceEvent>('/api/groups/join', {
       method: 'POST',
       body: {
         eventCode,
         targetTimeSeconds: targetTimeSeconds ?? null,
         prTimeSeconds:     prTimeSeconds ?? null,
+        routeId:           routeId ?? null,
       },
     })
   },

@@ -15,12 +15,13 @@ export interface GroupRunner {
   targetTimeSeconds: number | null
   prTimeSeconds: number | null
   lastLocation: EventLocation | null
+  route: Route              // the host's course, or their own (e.g. a 10K alongside a half)
 }
 
 export interface RaceGroup {
   id: string
   hostEventId: string
-  route: Route              // the host's route - everyone races the same course
+  route: Route              // the host's route
   runners: GroupRunner[]    // in join order, host first
 }
 
@@ -28,9 +29,9 @@ export interface RaceGroup {
 export const runnerToEvent = (runner: GroupRunner, group: RaceGroup): RaceEvent => ({
   id:                runner.eventId,
   eventCode:         '',
-  routeId:           group.route.id,
+  routeId:           runner.route.id,
   groupId:           group.id,
-  route:             group.route,
+  route:             runner.route,
   status:            runner.status,
   cancelReason:      runner.cancelReason ?? undefined,
   createdAt:         runner.createdAt,

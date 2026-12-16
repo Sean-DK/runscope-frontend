@@ -1,7 +1,7 @@
 import { C, F, screenPad } from '../../../shared/ds'
 import { CANCEL_REASONS, EventLocation, RaceEvent } from '../../events/types'
 import { ConnectionStatus, SpectatorStats } from '../types'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { hapticLight } from '../../../shared/utils/haptics'
 import { computeSplits, splitUnitMeters } from '../utils/splits'
 import { SplitsList } from './SplitsList'
@@ -147,6 +147,26 @@ export const StatsDrawer = ({
   const showSplits   = !!splits && !isPending && (showStatGrid || splits.length > 0)
   const canExpand    = showStatGrid || showSplits
   const canReplay    = !!onReplay && !!event.startedAt
+
+  // While racing, stats and splits share the expanded panel as tabs so a long
+  // list of splits doesn't take over the screen. Once it's over, splits are all there is.
+  const [tab, setTab] = useState<'stats' | 'splits'>('stats')
+  const hasTabs   = showStatGrid && showSplits
+  const activeTab = hasTabs ? tab : showStatGrid ? 'stats' : 'splits'
+
+  // The splits tab borrows the stat grid's height so switching doesn't resize the drawer
+  const gridRef = useRef<HTMLDivElement>(null)
+  const [gridHeight, setGridHeight] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    if (activeTab === 'stats' && gridRef.current) setGridHeight(gridRef.current.offsetHeight)
+  }, [activeTab, showStatGrid])
+
+  // While racing, keep the newest split in view. A finished race reads from the top.
+  const splitsRef  = useRef<HTMLDivElement>(null)
+  const splitCount = splits?.length ?? 0
+  useEffect(() => {
+    if (hasTabs && activeTab === 'splits' && splitsRef.current) splitsRef.current.scrollTop = splitsRef.current.scrollHeight
+  }, [hasTabs, activeTab, splitCount])
 
   const cancelReasonLabel = event.cancelReason
     ? CANCEL_REASONS.find(r => r.value === event.cancelReason)?.label ?? event.cancelReason
@@ -359,8 +379,10 @@ export const StatsDrawer = ({
               overflowY:  drawerOpen ? 'auto' : 'hidden',
               transition: 'max-height 0.35s cubic-bezier(.4,0,.2,1)',
             }}>
-              {showStatGrid && (
-                <div style={{
+              {hasTabs && <PanelTabs tab={activeTab} onChange={setTab} />}
+
+              {activeTab === 'stats' && (
+                <div ref={gridRef} style={{
                   display:             'grid',
                   gridTemplateColumns: '1fr 1fr',
                   gap:                 10,
@@ -372,12 +394,20 @@ export const StatsDrawer = ({
                 </div>
               )}
 
-              {showSplits && (
+              {activeTab === 'splits' && (
                 <div
+                  ref={splitsRef}
                   onClick={(e) => e.stopPropagation()}
-                  style={{ padding: `${showStatGrid ? 0 : 4}px ${screenPad}px 16px`, cursor: 'default' }}
+                  style={{
+                    height:    hasTabs ? gridHeight ?? 280 : undefined,
+                    maxHeight: hasTabs ? undefined : 300,
+                    overflowY: 'auto',
+                    boxSizing: 'border-box',
+                    padding:   `${hasTabs ? 16 : 4}px ${screenPad}px 16px`,
+                    cursor:    'default',
+                  }}
                 >
-                  <SplitsList splits={splits!} useMetric={useMetric} unitMeters={unitMeters} />
+                  <SplitsList splits={splits!} useMetric={useMetric} unitMeters={unitMeters} showTitle={!hasTabs} />
                 </div>
               )}
             </div>
@@ -424,6 +454,54 @@ const StatCard = ({ label, value, highlight }: { label: string; value: string; h
     </p>
   </div>
 )
+const PanelTabs = ({ tab, onChange }: { tab: 'stats' | 'splits'; onChange: (tab: 'stats' | 'splits') => void }) => (
+  <div
+    onClick={(e) => e.stopPropagation()}
+    role="tablist"
+    style={{
+      display:      'flex',
+      gap:          4,
+      margin:       `14px ${screenPad}px 0`,
+      padding:      3,
+      borderRadius: 100,
+      background:   C.surface,
+      border:       `1px solid ${C.hairline}`,
+      cursor:       'default',
+    }}
+  >
+    {(['stats', 'splits'] as const).map((t) => {
+      const selected = t === tab
+      return (
+        <button
+          key={t}
+          role="tab"
+          aria-selected={selected}
+          onClick={() => {
+            if (selected) return
+            hapticLight()
+            onChange(t)
+          }}
+          style={{
+            flex:         1,
+            padding:      '7px 0',
+            borderRadius: 100,
+            border:       'none',
+            background:   selected ? C.voltSoft : 'transparent',
+            color:        selected ? C.volt : C.textSecondary,
+            fontFamily:   F.ui,
+            fontSize:     13,
+            fontWeight:   700,
+            cursor:       'pointer',
+            transition:   'background .15s, color .15s',
+          }}
+        >
+          {t === 'stats' ? 'Stats' : 'Splits'}
+        </button>
+      )
+    })}
+  </div>
+)
+
 const ReplayButton = ({ onClick }: { onClick: () => void }) => (
   <button
     onClick={(e) => {
