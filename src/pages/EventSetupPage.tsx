@@ -6,7 +6,7 @@ import { routesApi } from '../features/routes/api'
 import { Route } from '../features/routes/types'
 import { eventsApi } from '../features/events/api'
 import { PACE_STRATEGIES, PaceStrategy } from '../features/events/types'
-import { planSecondsBetween, splitUnitMeters } from '../features/spectator/utils/splits'
+import { splitUnitMeters } from '../features/spectator/utils/splits'
 import { groupsApi } from '../features/groups/api'
 import { GroupIcon } from '../features/events/components/GroupRaceCard'
 import { fetchClient } from '../shared/utils/fetchClient'
@@ -230,17 +230,9 @@ const fmtPace = (seconds: number): string => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-// What the plan works out to on this course: the first and last split's pace
-const strategyPreview = (strategy: PaceStrategy, targetSeconds: number, distance: number, useMetric: boolean): string => {
-  const unit   = splitUnitMeters(useMetric)
-  const plan   = { goal: 'target' as const, totalSeconds: targetSeconds, strategy, totalDistance: distance }
-  const leg    = Math.min(unit, distance)
-  const pace   = (from: number) => planSecondsBetween(plan, from, from + leg) * (unit / leg)
-  const suffix = useMetric ? '/km' : '/mi'
-  const first  = fmtPace(pace(0))
-  const last   = fmtPace(pace(distance - leg))
-  return first === last ? `${first}${suffix} all the way` : `${first} to ${last}${suffix}`
-}
+// The average pace the target works out to on this course
+const averagePace = (targetSeconds: number, distance: number, useMetric: boolean): string =>
+  `${fmtPace(targetSeconds / (distance / splitUnitMeters(useMetric)))}${useMetric ? '/km' : '/mi'} average`
 
 const PaceStrategyPicker = ({
   value,
@@ -252,7 +244,7 @@ const PaceStrategyPicker = ({
   value:         PaceStrategy
   onChange:      (strategy: PaceStrategy) => void
   targetSeconds: number | null   // nothing to pace until there's a target
-  distance:      number
+  distance:      number          // for the average pace
   useMetric:     boolean
 }) => {
   const enabled = !!targetSeconds
@@ -299,7 +291,7 @@ const PaceStrategyPicker = ({
       <p style={{ fontFamily: F.ui, fontSize: 12.5, color: C.textSecondary, margin: 0, textAlign: 'center', minHeight: 17 }}>
         {current.hint}
         {targetSeconds && distance > 0 && (
-          <span style={{ color: C.textTertiary }}> · {strategyPreview(value, targetSeconds, distance, useMetric)}</span>
+          <span style={{ color: C.textTertiary }}> · {averagePace(targetSeconds, distance, useMetric)}</span>
         )}
       </p>
     </div>
@@ -320,7 +312,7 @@ const TargetTimeStep = ({
   prs:             PersonalRecord[]
   initial:         number | null
   initialStrategy: PaceStrategy
-  distance:        number          // the course being raced, for the pace preview
+  distance:        number          // the course being raced, for the average pace
   useMetric:       boolean
   onNext:          (seconds: number | null, strategy: PaceStrategy) => void
   onBack:          () => void

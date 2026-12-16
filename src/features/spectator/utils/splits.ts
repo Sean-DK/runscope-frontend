@@ -129,17 +129,13 @@ export const computeSplits = (
 
 // ── Pacing against a goal ──────────────────────────────────
 
-// How much a positive or negative split shifts the pace: the two halves of
-// the race differ by this fraction of the average pace (3% on a 30:00
-// 5 mile is roughly 15:13 then 14:47). Pace changes gradually from start
-// to finish rather than jumping at halfway.
-export const STRATEGY_SWING = 0.03
-
 export interface PacePlan {
-  goal:          'target' | 'pr'   // which time the runner is racing against
+  goal:          'target' | 'pr'        // which time the runner is racing against
   totalSeconds:  number
-  strategy:      PaceStrategy      // a PR is always paced even
-  totalDistance: number            // meters
+  // What the runner told spectators to expect. Splits are still measured
+  // against an even pace - a negative splitter is meant to look behind early.
+  strategy:      PaceStrategy | null    // only with a target time
+  totalDistance: number                 // meters
 }
 
 // Target time first, then PR. Nothing to pace against without either.
@@ -152,26 +148,18 @@ export const pacePlanFor = (
     return { goal: 'target', totalSeconds: event.targetTimeSeconds, strategy: event.paceStrategy ?? 'Even', totalDistance }
   }
   if (event.prTimeSeconds) {
-    return { goal: 'pr', totalSeconds: event.prTimeSeconds, strategy: 'Even', totalDistance }
+    return { goal: 'pr', totalSeconds: event.prTimeSeconds, strategy: null, totalDistance }
   }
   return null
 }
 
-// Seconds the plan allows to reach `meters` from the start. Pace runs in a
-// straight line from (1 ± swing) at the start to (1 ∓ swing) at the finish,
-// so this is the area under that line - which always adds up to exactly the
-// goal time at the finish.
-export const planSecondsAt = (plan: PacePlan, meters: number): number => {
-  const x    = Math.min(1, Math.max(0, meters / plan.totalDistance))
-  const sign = plan.strategy === 'Positive' ? 1 : plan.strategy === 'Negative' ? -1 : 0
-  return plan.totalSeconds * (x + sign * STRATEGY_SWING * (x * x - x))
+// Seconds an even pace to the goal time allows for a stretch of the course
+export const planSecondsBetween = (plan: PacePlan, from: number, to: number): number => {
+  const clamp = (m: number) => Math.min(plan.totalDistance, Math.max(0, m))
+  return plan.totalSeconds * (clamp(to) - clamp(from)) / plan.totalDistance
 }
 
-// Seconds the plan allows for a stretch of the course
-export const planSecondsBetween = (plan: PacePlan, from: number, to: number): number =>
-  planSecondsAt(plan, to) - planSecondsAt(plan, from)
-
-// How far off the plan a split is: positive is slower, negative is faster.
+// How far off even pace a split is: positive is slower, negative is faster.
 // Null for a split that's only just begun.
 export const splitDelta = (plan: PacePlan, split: Split): number | null => {
   if (split.state === 'current' && split.distance < MIN_CURRENT_PACE_METERS) return null
@@ -179,7 +167,7 @@ export const splitDelta = (plan: PacePlan, split: Split): number | null => {
   return split.trackedSeconds - planned
 }
 
-// Ahead or behind the plan overall, as of the latest GPS fix
+// Ahead or behind the goal overall, as of the latest GPS fix
 export const overallDelta = (plan: PacePlan, splits: Split[]): number | null => {
   const deltas = splits.map((s) => splitDelta(plan, s)).filter((d): d is number => d !== null)
   return deltas.length ? deltas.reduce((a, b) => a + b, 0) : null

@@ -38,7 +38,7 @@ interface SplitsListProps {
   splits:      Split[]
   useMetric:   boolean
   unitMeters:  number
-  plan?:       PacePlan | null   // with a target time or PR, splits are shown against it
+  plan?:       PacePlan | null   // with a target time or PR, splits are shown against an even pace to it
   showTitle?:  boolean
   // For a list that scrolls inside a fixed-height panel: the pace summary stays put
   scroll?:     boolean
@@ -116,24 +116,25 @@ const PaceRows = ({ splits, unitMeters, suffix }: { splits: Split[]; unitMeters:
   )
 }
 
-// ── Racing a goal: what they're aiming for, and how far off they are ──
+// ── Racing a goal: how far off an even pace to it they are ──
 const PlanSummary = ({ plan, splits }: { plan: PacePlan; splits: Split[] }) => {
   const overall  = overallDelta(plan, splits)
-  const strategy = PACE_STRATEGIES.find((s) => s.value === plan.strategy)!
+  const strategy = plan.strategy ? PACE_STRATEGIES.find((s) => s.value === plan.strategy) : null
   const fmtd     = overall !== null ? fmtDelta(overall) : null
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, paddingBottom: 12, marginBottom: 10, borderBottom: `1px solid ${C.hairline}`, flexShrink: 0 }}>
+    <div style={{ display: 'flex', alignItems: strategy ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12, marginBottom: 10, borderBottom: `1px solid ${C.hairline}`, flexShrink: 0 }}>
       <div style={{ minWidth: 0 }}>
         <p style={eyebrow}>
           {plan.goal === 'target' ? 'Target' : 'PR'}{' '}
           <span style={{ color: C.textPrimary, fontFamily: F.display, letterSpacing: '.02em' }}>{fmtSplitTime(plan.totalSeconds)}</span>
         </p>
-        <p style={{ fontFamily: F.ui, fontSize: 12.5, color: C.textSecondary, margin: '5px 0 0', lineHeight: 1.35 }}>
-          {plan.goal === 'pr'
-            ? 'Paced evenly to match their best'
-            : <><span style={{ color: C.textPrimary, fontWeight: 600 }}>{strategy.label} split</span> · {strategy.hint.toLowerCase()}</>}
-        </p>
+        {/* The runner's plan, so a slow start on a negative split doesn't worry anyone */}
+        {strategy && (
+          <p style={{ fontFamily: F.ui, fontSize: 12.5, color: C.textSecondary, margin: '5px 0 0', lineHeight: 1.35 }}>
+            <span style={{ color: C.textPrimary, fontWeight: 600 }}>{strategy.label} split</span> · {strategy.hint.toLowerCase()}
+          </p>
+        )}
       </div>
       {overall !== null && (
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -149,70 +150,39 @@ const PlanSummary = ({ plan, splits }: { plan: PacePlan; splits: Split[] }) => {
   )
 }
 
+// Split, the even-pace time it should take, the time it took, and the difference
 const PlanRows = ({ splits, plan, unitMeters, suffix }: { splits: Split[]; plan: PacePlan; unitMeters: number; suffix: string }) => {
-  const deltas = splits.map((s) => splitDelta(plan, s))
-
-  // Bars are measured against the biggest miss so far, but never less than
-  // 3% of a split's target - a couple of seconds shouldn't fill the bar
-  const typicalSplit = planSecondsBetween(plan, 0, Math.min(unitMeters, plan.totalDistance))
-  const scale = Math.max(
-    5,
-    typicalSplit * 0.03,
-    ...deltas.filter((d, i): d is number => d !== null && splits[i].state !== 'current').map(Math.abs),
-  )
-
-  const col = (width: number): CSSProperties => ({ width, flexShrink: 0, textAlign: 'right' })
+  const col  = (width: number): CSSProperties => ({ width, flexShrink: 0, textAlign: 'right' })
   const head: CSSProperties = { ...eyebrow, fontSize: 9.5, letterSpacing: '.1em' }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-      {/* Column heads */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ ...head, width: 40, flexShrink: 0 }}>Split</span>
-        <span style={{ flex: 1 }} />
-        <span style={{ ...head, ...col(40) }}>Plan</span>
-        <span style={{ ...head, ...col(44) }}>Time</span>
-        <span style={{ ...head, ...col(46) }}>+/-</span>
+        <span style={{ ...head, flex: 1 }}>Split</span>
+        <span style={{ ...head, ...col(56) }}>Goal</span>
+        <span style={{ ...head, ...col(56) }}>Time</span>
+        <span style={{ ...head, ...col(64) }}>+/-</span>
       </div>
 
-      {splits.map((split, i) => {
+      {splits.map((split) => {
         const isCurrent = split.state === 'current'
-        const delta     = deltas[i]
-        const fill      = delta === null ? 0 : Math.min(1, Math.abs(delta) / scale) * 50
-        // The plan for the whole split, so it reads as a target even mid-split
+        const delta     = splitDelta(plan, split)
+        // The goal for the whole split, so it reads as a target even mid-split
         const planned   = planSecondsBetween(plan, split.startDistance, isCurrent ? split.endDistance : split.startDistance + split.distance)
         const fmtd      = delta !== null ? fmtDelta(delta) : null
 
         return (
           <div key={split.index} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: isCurrent ? 0.5 : 1 }}>
-            <span style={{ width: 40, flexShrink: 0, fontFamily: F.mono, fontSize: 13, color: C.textSecondary }}>
+            <span style={{ flex: 1, fontFamily: F.mono, fontSize: 13, color: C.textSecondary }}>
               {splitLabel(split, unitMeters, suffix)}
             </span>
-
-            {/* Centre is on plan: faster grows left in volt, slower grows right in amber */}
-            <div style={{ flex: 1, position: 'relative', height: 7, borderRadius: 100, background: 'rgba(255,255,255,.08)' }}>
-              {delta !== null && Math.round(delta) !== 0 && (
-                <div style={{
-                  position:     'absolute',
-                  top:          0,
-                  bottom:       0,
-                  [delta > 0 ? 'left' : 'right']: '50%',
-                  width:        `${fill}%`,
-                  borderRadius: 100,
-                  background:   delta > 0 ? C.amber : C.volt,
-                  transition:   isCurrent ? 'width .5s ease' : undefined,
-                }} />
-              )}
-              <div style={{ position: 'absolute', left: '50%', top: -3, bottom: -3, width: 2, marginLeft: -1, borderRadius: 1, background: 'rgba(255,255,255,.3)' }} />
-            </div>
-
-            <span style={{ ...col(40), fontFamily: F.display, fontSize: 12, fontVariantNumeric: 'tabular-nums', color: C.textTertiary }}>
+            <span style={{ ...col(56), fontFamily: F.display, fontSize: 13, fontVariantNumeric: 'tabular-nums', color: C.textTertiary }}>
               {fmtSplitTime(planned)}
             </span>
-            <span style={{ ...col(44), fontFamily: F.display, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: C.textPrimary }}>
+            <span style={{ ...col(56), fontFamily: F.display, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: C.textPrimary }}>
               {fmtSplitTime(split.seconds)}
             </span>
-            <span style={{ ...col(46), fontFamily: F.display, fontSize: fmtd || delta === null ? 13 : 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: delta === null ? C.textTertiary : deltaColor(delta), whiteSpace: 'nowrap' }}>
+            <span style={{ ...col(64), fontFamily: F.display, fontSize: fmtd || delta === null ? 13 : 11.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: delta === null ? C.textTertiary : deltaColor(delta), whiteSpace: 'nowrap' }}>
               {delta === null ? '--' : fmtd ?? 'On pace'}
             </span>
           </div>
