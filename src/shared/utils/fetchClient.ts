@@ -37,3 +37,15 @@ export const fetchClient = async <T>(
 
   return res.json()
 }
+
+// Pulls a human-readable message out of an API error. The backend returns
+// plain-string problems (e.g. 409 Conflict) as JSON-encoded strings.
+export const apiErrorMessage = (err: unknown, fallback: string): string => {
+  if (!(err instanceof ApiError) || err.status >= 500 || !err.message) return fallback
+  try {
+    const parsed = JSON.parse(err.message)
+    return typeof parsed === 'string' && parsed.trim() ? parsed : fallback
+  } catch {
+    return err.message.trim().startsWith('<') ? fallback : err.message
+  }
+}

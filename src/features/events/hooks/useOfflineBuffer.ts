@@ -58,13 +58,14 @@ export const useOfflineBuffer = (eventId: string) => {
     await dbPut(item)
   }, [eventId])
 
-  // Attempt to flush all buffered points to the server
-  const flushBuffer = useCallback(async () => {
+  // Attempt to flush all buffered points to the server.
+  // Resolves true once nothing is left waiting for this event.
+  const flushBuffer = useCallback(async (): Promise<boolean> => {
     const items = await dbGetAll()
     const unsyncedForEvent = items.filter(
       (i) => i.eventId === eventId && !i.syncedAt
     )
-    if (unsyncedForEvent.length === 0) return
+    if (unsyncedForEvent.length === 0) return true
 
     // Push in chronological order
     const sorted = unsyncedForEvent.sort(
@@ -79,9 +80,10 @@ export const useOfflineBuffer = (eventId: string) => {
         await dbDelete(item.id)
       } catch {
         // Stop flushing on first failure - will retry next time
-        break
+        return false
       }
     }
+    return true
   }, [eventId])
 
   return { bufferLocation, flushBuffer }

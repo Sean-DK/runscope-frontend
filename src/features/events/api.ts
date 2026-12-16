@@ -1,26 +1,28 @@
-import { ApiError, fetchClient } from '../../shared/utils/fetchClient'
+import { fetchClient } from '../../shared/utils/fetchClient'
 import { RaceEvent, CancelReason, EventLocation } from './types'
 
 export const eventsApi = {
-  create: (routeId: string, targetTimeSeconds?: number, prTimeSeconds?: number) =>
+  create: (routeId: string, targetTimeSeconds?: number, prTimeSeconds?: number, openToGroup = false) =>
     fetchClient<RaceEvent>('/api/events', {
       method: 'POST',
       body:   {
         routeId,
-        targetTimeSeconds: targetTimeSeconds ?? null, 
+        targetTimeSeconds: targetTimeSeconds ?? null,
         prTimeSeconds: prTimeSeconds ?? null,
+        openToGroup,
       },
     }
   ),
 
+  // 204 No Content when there's no active event - fetchClient resolves that as undefined
   getActive: async (): Promise<RaceEvent | null> => {
-    try {
-      const res = await fetchClient<RaceEvent>('/api/events/active')
-      return res
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 204) return null
-      throw err
-    }
+    const res = await fetchClient<RaceEvent | undefined>('/api/events/active')
+    return res ?? null
+  },
+
+  // Opens a running event up so other runners can join it as a group race
+  openGroup: async (id: string): Promise<{ groupId: string }> => {
+    return fetchClient<{ groupId: string }>(`/api/events/${id}/group`, { method: 'POST' })
   },
 
   getById: async (id: string): Promise<RaceEvent> => {
@@ -29,6 +31,11 @@ export const eventsApi = {
 
   getByCode: async (code: string): Promise<RaceEvent> => {
     return fetchClient<RaceEvent>(`/api/events/code/${code}`)
+  },
+
+  // Every GPS point the runner sent, oldest first - used for splits and replays
+  getLocations: async (id: string): Promise<EventLocation[]> => {
+    return fetchClient<EventLocation[]>(`/api/events/${id}/locations`)
   },
 
   getPast: async (): Promise<RaceEvent[]> => {

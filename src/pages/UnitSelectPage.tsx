@@ -1,16 +1,17 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { C, screenPad } from '../shared/ds'
 
 export const UnitSelectPage = () => {
   const navigate = useNavigate()
-  const { id } = useParams<{ id: string }>()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
 
+  // Shared by single events (/events/:id/units) and group races (/groups/:id/units).
   // Preserve any existing query params (e.g. coming from a direct link)
   const handleSelect = (units: 'miles' | 'kilometers') => {
     const params = new URLSearchParams(searchParams)
     params.set('units', units)
-    navigate(`/events/${id}/watch?${params.toString()}`)
+    navigate(`${location.pathname.replace(/\/units$/, '/watch')}?${params.toString()}`)
   }
 
   return (
@@ -89,7 +90,7 @@ const optionButtonStyle: React.CSSProperties = {
 }
 
 const GlobeIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M21.54 15H17a2 2 0 0 0-2 2v4.54"/>
     <path d="M7 3.34V5a3 3 0 0 0 3 3a2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17"/>
     <path d="M11 21.95V18a2 2 0 0 0-2-2a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05"/>

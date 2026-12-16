@@ -1,7 +1,13 @@
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { RaceEvent, CANCEL_REASONS } from '../types'
+import { RaceEvent, CANCEL_REASONS, EventLocation } from '../types'
+import { eventsApi } from '../api'
+import { computeSplits, splitUnitMeters } from '../../spectator/utils/splits'
+import { SplitsList } from '../../spectator/components/SplitsList'
 import { C, F, screenPad } from '../../../shared/ds'
 import { hapticLight } from '../../../shared/utils/haptics'
+import { useUnits } from '../../../shared/hooks/useUnits'
+import { finishSeconds, isNewPr } from '../utils/raceResults'
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
@@ -9,8 +15,7 @@ const fmtDate = (iso: string) =>
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
 
-const fmtDuration = (a: string, b: string): string => {
-  const s   = Math.floor((new Date(b).getTime() - new Date(a).getTime()) / 1000)
+const fmtSeconds = (s: number): string => {
   const h   = Math.floor(s / 3600)
   const m   = Math.floor((s % 3600) / 60)
   const sec = s % 60
@@ -18,27 +23,49 @@ const fmtDuration = (a: string, b: string): string => {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`
 }
 
-const fmtPace = (spm: number): string => {
-  const spu = spm / (1609.344 / 1000)
+const fmtPace = (spm: number, metric: boolean): string => {
+  const spu = metric ? spm / (1609.344 / 1000) : spm
   const m = Math.floor(spu / 60)
   const s = Math.round(spu % 60)
-  return `${m}:${String(s).padStart(2, '0')} /km`
+  return `${m}:${String(s).padStart(2, '0')} ${metric ? '/km' : '/mi'}`
 }
+
+const fmtDist = (meters: number, metric: boolean): string =>
+  metric ? `${(meters / 1000).toFixed(1)} km` : `${(meters / 1609.344).toFixed(1)} mi`
 
 interface Props { event: RaceEvent }
 
 export const PastEventDetail = ({ event }: Props) => {
   const navigate  = useNavigate()
-  const isFinished = event.status === 'Finished'
+  const { useMetric } = useUnits()
+  // Runners close out a finished race with "End race", which marks it Ended
+  const isFinished = !!event.finishedAt && (event.status === 'Finished' || event.status === 'Ended')
   const isCancelled = event.status === 'Cancelled'
   const cancelLabel = isCancelled && event.cancelReason
     ? CANCEL_REASONS.find((r) => r.value === event.cancelReason)?.label
     : null
 
-  const duration   = event.startedAt && event.finishedAt ? fmtDuration(event.startedAt, event.finishedAt) : null
+  const seconds    = finishSeconds(event)
+  const duration   = seconds !== null ? fmtSeconds(seconds) : null
+  const newPr      = isNewPr(event)
+  const prMargin   = newPr && seconds !== null && event.prTimeSeconds !== null ? fmtSeconds(event.prTimeSeconds - seconds) : null
   const avgPace    = event.lastLocation?.averagePaceSecondsPerMile ?? null
   const distCovered = event.lastLocation?.distanceFromStart ?? null
-  const distKm     = event.route.totalDistance ? `${(event.route.totalDistance / 1000).toFixed(1)} km` : '--'
+  const distTotal  = event.route.totalDistance ? fmtDist(event.route.totalDistance, useMetric) : '--'
+
+  // The GPS track - splits are rebuilt from it, and it's what a replay plays back
+  const [history, setHistory] = useState<EventLocation[]>([])
+  useEffect(() => {
+    let cancelled = false
+    eventsApi.getLocations(event.id)
+      .then((h) => { if (!cancelled) setHistory(h) })
+      .catch(() => { /* no splits or replay, the rest of the page still works */ })
+    return () => { cancelled = true }
+  }, [event.id])
+
+  const unitMeters = splitUnitMeters(useMetric)
+  const splits     = useMemo(() => computeSplits(history, event, unitMeters, Date.now()), [history, event, unitMeters])
+  const canReplay  = !!event.startedAt && history.length > 0
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', backgroundColor: C.base }}>
@@ -65,14 +92,14 @@ export const PastEventDetail = ({ event }: Props) => {
           <h1 style={{ fontFamily: F.display, fontSize: 22, fontWeight: 700, letterSpacing: '-.02em', color: C.textPrimary, margin: 0, flex: 1 }}>
             {event.route.name}
           </h1>
-          {isFinished && (
+          {newPr && (
             <span style={{ fontFamily: F.ui, fontSize: 10, fontWeight: 700, color: C.volt, background: 'rgba(200,249,78,0.12)', padding: '3px 7px', borderRadius: 6, letterSpacing: '.06em', flexShrink: 0, marginTop: 4 }}>
               PR
             </span>
           )}
         </div>
         <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: '6px 0 0' }}>
-          {fmtDate(event.createdAt)}{event.lastLocation ? ` · ${distKm}` : ''}
+          {fmtDate(event.createdAt)}{event.lastLocation ? ` · ${distTotal}` : ''}
         </p>
       </div>
 
@@ -94,15 +121,27 @@ export const PastEventDetail = ({ event }: Props) => {
           <div style={{ fontFamily: F.display, fontSize: 50, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: isFinished ? C.volt : C.textPrimary, letterSpacing: '-.02em', lineHeight: 1 }}>
             {duration}
           </div>
+          {prMargin && (
+            <p style={{ fontFamily: F.ui, fontSize: 13, fontWeight: 600, color: C.volt, margin: '10px 0 0' }}>
+              Personal best by {prMargin}
+            </p>
+          )}
         </div>
       )}
 
       {/* 2-cell stat strip */}
       <div style={{ display: 'flex', margin: `12px ${screenPad}px 0`, background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16, overflow: 'hidden' }}>
-        <StatCell label="Distance" value={distCovered ? `${(distCovered / 1000).toFixed(1)} km` : '--'} />
+        <StatCell label="Distance" value={distCovered ? fmtDist(distCovered, useMetric) : '--'} />
         <div style={{ width: 1, background: C.hairline }} />
-        <StatCell label="Avg pace" value={avgPace !== null ? fmtPace(avgPace) : '--'} />
+        <StatCell label="Avg pace" value={avgPace !== null ? fmtPace(avgPace, useMetric) : '--'} />
       </div>
+
+      {/* Splits */}
+      {splits.length > 0 && (
+        <div style={{ margin: `16px ${screenPad}px 0`, padding: '14px 16px 16px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
+          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} />
+        </div>
+      )}
 
       {/* Timeline */}
       <div style={{ margin: `16px ${screenPad}px 0`, background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16, overflow: 'hidden' }}>
@@ -115,15 +154,36 @@ export const PastEventDetail = ({ event }: Props) => {
         {event.endedAt && !event.finishedAt && <TimeRow label="Ended" value={fmtTime(event.endedAt)} last />}
       </div>
 
-      {/* Share recap */}
-      {isFinished && (
-        <div style={{ padding: `16px ${screenPad}px 28px`, marginTop: 'auto' }}>
-          <button style={{
-            width: '100%', padding: '14px', borderRadius: 16, border: 'none',
-            background: C.volt, color: C.base, fontFamily: F.ui, fontSize: 15, fontWeight: 700, cursor: 'pointer',
-          }}>
-            Share recap
-          </button>
+      {/* Share recap + replay */}
+      {(isFinished || canReplay) && (
+        <div style={{ padding: `16px ${screenPad}px 28px`, marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {isFinished && (
+            <button style={{
+              width: '100%', padding: '14px', borderRadius: 16, border: 'none',
+              background: C.volt, color: C.base, fontFamily: F.ui, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+            }}>
+              Share recap
+            </button>
+          )}
+          {canReplay && (
+            <button
+              onClick={() => {
+                hapticLight()
+                navigate(`/events/${event.id}/replay?units=${useMetric ? 'kilometers' : 'miles'}`)
+              }}
+              style={{
+                width: '100%', padding: '14px', borderRadius: 16,
+                border: `1px solid ${C.hairline}`, background: C.elevated,
+                color: C.textPrimary, fontFamily: F.ui, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill={C.volt}>
+                <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" />
+              </svg>
+              Watch replay
+            </button>
+          )}
         </div>
       )}
     </div>

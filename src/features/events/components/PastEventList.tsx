@@ -3,6 +3,7 @@ import { RaceEvent } from '../types'
 import { C, F, screenPad, btnVolt } from '../../../shared/ds'
 import { useUnits } from '../../../shared/hooks/useUnits'
 import { hapticLight } from '../../../shared/utils/haptics'
+import { isNewPr } from '../utils/raceResults'
 
 const fmtTime = (startedAt: string, finishedAt: string): string => {
   const s = Math.floor((new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000)
@@ -13,13 +14,13 @@ const fmtTime = (startedAt: string, finishedAt: string): string => {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`
 }
 
-const fmtPace = (startedAt: string, finishedAt: string, totalMeters: number): string => {
+const fmtPace = (startedAt: string, finishedAt: string, totalMeters: number, metric: boolean): string => {
   if (!totalMeters) return '--'
   const s = Math.floor((new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000)
-  const spm = s / (totalMeters / 1000)
-  const m = Math.floor(spm / 60)
-  const sec = Math.round(spm % 60)
-  return `${m}:${String(sec).padStart(2, '0')} /km`
+  const spu = s / (totalMeters / (metric ? 1000 : 1609.344))
+  const m = Math.floor(spu / 60)
+  const sec = Math.round(spu % 60)
+  return `${m}:${String(sec).padStart(2, '0')} ${metric ? '/km' : '/mi'}`
 }
 
 const fmtDist = (m: number, metric: boolean) =>
@@ -105,7 +106,7 @@ const EventRow = ({ event, isLast, onClick }: { event: RaceEvent; isLast: boolea
   const { useMetric } = useUnits()
   const hasTime = !!(event.startedAt && event.finishedAt)
   const time    = hasTime ? fmtTime(event.startedAt!, event.finishedAt!) : null
-  const pace    = hasTime ? fmtPace(event.startedAt!, event.finishedAt!, event.route.totalDistance) : null
+  const pace    = hasTime ? fmtPace(event.startedAt!, event.finishedAt!, event.route.totalDistance, useMetric) : null
   const dateStr = new Date(event.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   const dist  = event.route.totalDistance ? event.route.totalDistance : null
 
@@ -126,7 +127,7 @@ const EventRow = ({ event, isLast, onClick }: { event: RaceEvent; isLast: boolea
           <span style={{ fontFamily: F.ui, fontSize: 15, fontWeight: 600, color: C.textPrimary }}>
             {event.route.name}
           </span>
-          {event.status === 'Finished' && (
+          {isNewPr(event) && (
             <span style={{
               fontFamily: F.ui, fontSize: 10, fontWeight: 700,
               color: C.volt, background: 'rgba(200,249,78,0.12)',

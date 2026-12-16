@@ -11,7 +11,6 @@ export type CancelReason =
   | 'DNF'
   | 'Injury'
   | 'Weather'
-  | 'Personal'
   | 'Other'
 
 export const CANCEL_REASONS: { value: CancelReason; label: string }[] = [
@@ -33,6 +32,7 @@ export interface RaceEvent {
   id: string
   eventCode: string
   routeId: string
+  groupId: string | null    // set when the event is part of a group race
   route: Route
   status: EventStatus
   cancelReason?: CancelReason

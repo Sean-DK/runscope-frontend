@@ -142,6 +142,7 @@ export const DemoPage = () => {
       id:                'demo-event',
       eventCode:         'DEMO01',
       routeId:           'demo-route',
+      groupId:           null,
       route:             DEMO_ROUTE,
       status,
       cancelReason:      undefined,
@@ -307,7 +308,7 @@ export const DemoPage = () => {
         )}
       </div>
 
-      <SpectatorStats useMetric={useMetric} />
+      <SpectatorStats useMetric={useMetric} replayable={false} />
     </div>
   )
 }

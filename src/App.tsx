@@ -17,6 +17,8 @@ import { EventHostPage } from './pages/EventHostPage'
 import { JoinEventPage } from './pages/JoinEventPage'
 import { UnitSelectPage } from './pages/UnitSelectPage'
 import { SpectatorPage } from './pages/SpectatorPage'
+import { GroupSpectatorPage } from './pages/GroupSpectatorPage'
+import { ReplayPage } from './pages/ReplayPage'
 import { PastEventsPage } from './pages/PastEventsPage'
 import { PastEventDetailPage } from './pages/PastEventDetailPage'
 import { YouPage } from './pages/YouPage'
@@ -66,6 +68,10 @@ const AppRoutes = () => {
       <Route path="/join" element={<JoinEventPage />} />
       <Route path="/events/:id/units" element={<UnitSelectPage />} />
       <Route path="/events/:id/watch" element={<SpectatorPage />} />
+      <Route path="/groups/:id/units" element={<UnitSelectPage />} />
+      <Route path="/groups/:id/watch" element={<GroupSpectatorPage />} />
+      <Route path="/events/:id/replay" element={<ReplayPage mode="event" />} />
+      <Route path="/groups/:id/replay" element={<ReplayPage mode="group" />} />
       <Route path="/routes/shared/:id" element={<SharedRoutePage />} />
       <Route path="/demo" element={<DemoPage />} />
       <Route path="/haptics-test" element={<HapticsTestPage />} />
@@ -81,6 +87,7 @@ const AppRoutes = () => {
       {/* Authenticated but full-screen - no tab bar */}
       <Route path="/route-builder" element={<AppLayout hideTabBar><RouteBuilderPage /></AppLayout>} />
       <Route path="/events/:id/host" element={<AppLayout hideTabBar><EventHostPage /></AppLayout>} />
+      <Route path="/groups/join" element={<AppLayout hideTabBar><JoinEventPage asRunner /></AppLayout>} />
     </Routes>
   )
 }

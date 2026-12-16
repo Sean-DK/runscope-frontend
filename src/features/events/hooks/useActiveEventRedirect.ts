@@ -8,6 +8,7 @@ import { eventsApi } from '../api'
 // (the host page itself, and the event setup page)
 const EXEMPT_PATHS = [
   '/events',
+  '/groups',
   '/sign-in',
   '/auth/callback',
 ]
