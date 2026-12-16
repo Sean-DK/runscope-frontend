@@ -114,7 +114,7 @@ export const GroupRaceCard = ({ eventId, groupId, canOpen, onOpen }: GroupRaceCa
       </div>
 
       <p style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary, margin: 0, lineHeight: 1.5 }}>
-        Other runners can join with your event code from <span style={{ color: C.textPrimary, fontWeight: 600 }}>Join a group race</span>.
+        Other runners can join with your run code from <span style={{ color: C.textPrimary, fontWeight: 600 }}>Join a group race</span>.
         Spectators following anyone in the group see everyone on one map.
       </p>
 

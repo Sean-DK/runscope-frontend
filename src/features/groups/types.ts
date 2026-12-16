@@ -32,6 +32,8 @@ export const runnerToEvent = (runner: GroupRunner, group: RaceGroup): RaceEvent 
   eventCode:         '',
   routeId:           runner.route.id,
   groupId:           group.id,
+  seriesId:          '',
+  seriesName:        null,
   route:             runner.route,
   status:            runner.status,
   cancelReason:      runner.cancelReason ?? undefined,

@@ -186,3 +186,21 @@ export const mergeHistory = (fetched: EventLocation[], live: EventLocation[]): E
   const newer = live.filter((l) => Date.parse(l.timestamp) > lastFetched)
   return newer.length ? [...fetched, ...newer] : fetched
 }
+
+// ── Gold splits ────────────────────────────────────────────
+// A full split is gold when it beats every split from the runner's earlier
+// runs of the same event, and every split before it in this run. `record` is
+// the fastest full split from those earlier runs; null means there's nothing
+// to beat yet (a first run), so nothing is gold. Partial last legs and the
+// split still being run never count.
+export const goldSplitIndexes = (splits: Split[], record: number | null | undefined): Set<number> => {
+  const golds = new Set<number>()
+  if (record === null || record === undefined) return golds
+  let best = record
+  for (const split of splits) {
+    if (split.state !== 'complete') continue
+    if (Math.round(split.seconds) < Math.round(best)) golds.add(split.index)
+    best = Math.min(best, split.seconds)
+  }
+  return golds
+}

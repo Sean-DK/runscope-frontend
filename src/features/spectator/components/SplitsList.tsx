@@ -50,6 +50,21 @@ const runningDeltas = (plan: PacePlan, splits: Split[]) => {
   })
 }
 
+// Gold rows are light, so the usual colours swap for deeper ones that still read on them
+const GOLD_INK = '#2A1D02'
+const onGold = (color: string): string => ({
+  [C.red]:       '#8A160E',
+  [PALE_RED]:    '#A3473A',
+  [C.green]:     '#145C0F',
+  [PALE_GREEN]:  '#4D7A2A',
+  [C.textPrimary]: GOLD_INK,
+  [C.textSecondary]: GOLD_INK,
+  [C.textTertiary]: 'rgba(42,29,2,.72)',
+} as Record<string, string>)[color] ?? GOLD_INK
+
+// A gold row bleeds a little past the column edges so the shine has room
+const goldRow: CSSProperties = { margin: '0 -8px', padding: '5px 8px', borderRadius: 8 }
+
 const splitLabel = (split: Split, unitMeters: number, suffix: string): string => {
   if (split.state !== 'final') return `${split.index}${suffix}`
   // The short last leg is labelled with where the race actually ended, e.g. 13.1mi
@@ -71,9 +86,11 @@ interface SplitsListProps {
   // For a list that scrolls inside a fixed-height panel: the pace summary stays put
   scroll?:     boolean
   listRef?:    Ref<HTMLDivElement>
+  // Split indexes that beat every split before them in this event
+  golds?:      Set<number>
 }
 
-export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTitle = true, scroll = false, listRef }: SplitsListProps) => {
+export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTitle = true, scroll = false, listRef, golds }: SplitsListProps) => {
   const suffix = useMetric ? 'k' : 'mi'
 
   return (
@@ -86,10 +103,11 @@ export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTi
           First split at 1 {useMetric ? 'km' : 'mile'}
         </p>
       ) : (
-        <div ref={listRef} style={{ flex: '1 1 auto', minHeight: 0, overflowY: scroll ? 'auto' : undefined }}>
+        // Padded out to the side so a gold row's bleed isn't clipped when the list scrolls
+        <div ref={listRef} style={{ flex: '1 1 auto', minHeight: 0, overflowY: scroll ? 'auto' : undefined, margin: '0 -8px', padding: '0 8px' }}>
           {plan
-            ? <PlanRows splits={splits} plan={plan} unitMeters={unitMeters} suffix={suffix} />
-            : <PaceRows splits={splits} unitMeters={unitMeters} suffix={suffix} />}
+            ? <PlanRows splits={splits} plan={plan} unitMeters={unitMeters} suffix={suffix} golds={golds} />
+            : <PaceRows splits={splits} unitMeters={unitMeters} suffix={suffix} golds={golds} />}
         </div>
       )}
     </div>
@@ -98,7 +116,9 @@ export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTi
 
 // ── No goal: bars scale with pace ──────────────────────────
 // Slower splits run longer; the split being run right now is dimmed and fills up as it goes.
-const PaceRows = ({ splits, unitMeters, suffix }: { splits: Split[]; unitMeters: number; suffix: string }) => {
+interface RowsProps { splits: Split[]; unitMeters: number; suffix: string; golds?: Set<number> }
+
+const PaceRows = ({ splits, unitMeters, suffix, golds }: RowsProps) => {
   const paces = splits
     .filter((s) => s.state !== 'current' && s.paceSecondsPerUnit !== null)
     .map((s) => s.paceSecondsPerUnit!)
@@ -120,21 +140,26 @@ const PaceRows = ({ splits, unitMeters, suffix }: { splits: Split[]; unitMeters:
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
       {splits.map((split) => {
         const isCurrent = split.state === 'current'
+        const gold      = golds?.has(split.index) ?? false
         return (
-          <div key={split.index} style={{ display: 'flex', alignItems: 'center', gap: 12, opacity: isCurrent ? 0.5 : 1 }}>
-            <span style={{ width: 44, flexShrink: 0, fontFamily: F.mono, fontSize: 13, color: C.textSecondary }}>
+          <div
+            key={split.index}
+            className={gold ? 'rs-gold' : undefined}
+            style={{ display: 'flex', alignItems: 'center', gap: 12, opacity: isCurrent ? 0.5 : 1, ...(gold ? goldRow : null) }}
+          >
+            <span style={{ width: 44, flexShrink: 0, fontFamily: F.mono, fontSize: 13, color: gold ? GOLD_INK : C.textSecondary, fontWeight: gold ? 700 : undefined }}>
               {splitLabel(split, unitMeters, suffix)}
             </span>
-            <div style={{ flex: 1, height: 7, borderRadius: 100, background: 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
+            <div style={{ flex: 1, height: 7, borderRadius: 100, background: gold ? 'rgba(42,29,2,.18)' : 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
               <div style={{
                 width:        `${barWidth(split) * 100}%`,
                 height:       '100%',
                 borderRadius: 100,
-                background:   C.volt,
+                background:   gold ? GOLD_INK : C.volt,
                 transition:   isCurrent ? 'width .5s ease' : undefined,
               }} />
             </div>
-            <span style={{ width: 54, flexShrink: 0, textAlign: 'right', fontFamily: F.display, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: C.textPrimary }}>
+            <span style={{ width: 54, flexShrink: 0, textAlign: 'right', fontFamily: F.display, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: gold ? GOLD_INK : C.textPrimary }}>
               {fmtSplitTime(split.seconds)}
             </span>
           </div>
@@ -186,7 +211,7 @@ const PlanSummary = ({ plan, splits, finish }: { plan: PacePlan; splits: Split[]
 
 // Split, the even-pace time it should take, the time it took, the difference,
 // and how far ahead or behind they are by the end of it
-const PlanRows = ({ splits, plan, unitMeters, suffix }: { splits: Split[]; plan: PacePlan; unitMeters: number; suffix: string }) => {
+const PlanRows = ({ splits, plan, unitMeters, suffix, golds }: RowsProps & { plan: PacePlan }) => {
   const col  = (width: number): CSSProperties => ({ width, flexShrink: 0, textAlign: 'right' })
   const head: CSSProperties = { ...eyebrow, fontSize: 9.5, letterSpacing: '.1em' }
   const num:  CSSProperties = { fontFamily: F.display, fontSize: 13, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
@@ -207,22 +232,28 @@ const PlanRows = ({ splits, plan, unitMeters, suffix }: { splits: Split[]; plan:
         const { delta, total } = rows[i]
         // The goal for the whole split, so it reads as a target even mid-split
         const planned = planSecondsBetween(plan, split.startDistance, isCurrent ? split.endDistance : split.startDistance + split.distance)
+        const gold    = golds?.has(split.index) ?? false
+        const ink     = (color: string) => gold ? onGold(color) : color
 
         return (
-          <div key={split.index} style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: isCurrent ? 0.5 : 1 }}>
-            <span style={{ flex: 1, minWidth: 0, fontFamily: F.mono, fontSize: 13, color: C.textSecondary }}>
+          <div
+            key={split.index}
+            className={gold ? 'rs-gold' : undefined}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: isCurrent ? 0.5 : 1, ...(gold ? goldRow : null) }}
+          >
+            <span style={{ flex: 1, minWidth: 0, fontFamily: F.mono, fontSize: 13, color: ink(C.textSecondary), fontWeight: gold ? 700 : undefined }}>
               {splitLabel(split, unitMeters, suffix)}
             </span>
-            <span style={{ ...col(52), ...num, color: C.textTertiary }}>
+            <span style={{ ...col(52), ...num, color: ink(C.textTertiary) }}>
               {fmtSplitTime(planned)}
             </span>
-            <span style={{ ...col(54), ...num, fontWeight: 600, color: C.textPrimary }}>
+            <span style={{ ...col(54), ...num, fontWeight: gold ? 800 : 600, color: ink(C.textPrimary) }}>
               {fmtSplitTime(split.seconds)}
             </span>
-            <span style={{ ...col(54), ...num, fontWeight: 700, color: delta === null ? C.textTertiary : deltaColor(delta) }}>
+            <span style={{ ...col(54), ...num, fontWeight: 700, color: ink(delta === null ? C.textTertiary : deltaColor(delta)) }}>
               {delta === null ? '--' : fmtDelta(delta)}
             </span>
-            <span style={{ ...col(60), ...num, fontWeight: 700, color: total === null || delta === null ? C.textTertiary : totalColor(total, delta) }}>
+            <span style={{ ...col(60), ...num, fontWeight: 700, color: ink(total === null || delta === null ? C.textTertiary : totalColor(total, delta)) }}>
               {total === null ? '--' : fmtDelta(total)}
             </span>
           </div>

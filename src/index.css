@@ -77,3 +77,43 @@ body {
   border: 3px solid #C8F94E;
   box-shadow: 0 1px 4px rgba(0,0,0,.4);
 }
+
+/* ── Gold split: metallic leaf with a brushed grain and a slow sheen ── */
+.rs-gold {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 1px, rgba(0,0,0,.05) 1px 3px),
+    linear-gradient(100deg, #7a5a12 0%, #d9b24a 18%, #fff1b8 34%, #e0b84f 50%, #9c7420 68%, #e8c25c 84%, #fbe7a1 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,250,220,.75),
+    inset 0 -1px 0 rgba(90,60,5,.55),
+    0 0 14px rgba(232,194,92,.28);
+}
+.rs-gold > * { position: relative; z-index: 1; }
+.rs-gold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: rsGoldSheen 3.6s ease-in-out infinite;
+}
+@keyframes rsGoldSheen {
+  0%, 55% { transform: translateX(-120%); }
+  100%    { transform: translateX(120%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-gold::after { animation: none; display: none; }
+}
+
+/* Gold numbers (the event's fastest split) */
+.rs-gold-text {
+  background: linear-gradient(100deg, #d9b24a 0%, #fff1b8 40%, #e0b84f 60%, #fbe7a1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

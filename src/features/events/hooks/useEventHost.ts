@@ -7,6 +7,7 @@ import { eventsApi } from '../api'
 import { groupsApi } from '../../groups/api'
 import { ApiError, apiErrorMessage } from '../../../shared/utils/fetchClient'
 import { CancelReason, EventLocation, RaceGoals } from '../types'
+import { SeriesChoice } from '../../series/types'
 import { getOrderedRouteCoordinates, projectDistanceAlongRoute } from '../../routes/utils/routeGeometry'
 import { Capacitor } from '@capacitor/core'
 import { Haptics } from '@capacitor/haptics'
@@ -250,18 +251,19 @@ export const useEventHost = () => {
     routeId: string,
     goals: RaceGoals = {},
     openToGroup = false,
+    series?: SeriesChoice,
   ) => {
     store.setStarting(true)
     store.setError(null)
     setCanResume(false)
     try {
-      const event = await eventsApi.create(routeId, goals, openToGroup)
+      const event = await eventsApi.create(routeId, goals, openToGroup, series)
       debugLog(`startEvent() called - event Id is ${event.id}`)
       store.setActiveEvent(event)
       resetDistanceTracking()
       locationService.start(handlePosition)
     } catch (err) {
-      store.setError(apiErrorMessage(err, 'Failed to start event. Please try again.'))
+      store.setError(apiErrorMessage(err, 'Failed to start run. Please try again.'))
       await checkForOngoingEvent(err)
     } finally {
       store.setStarting(false)
@@ -269,12 +271,12 @@ export const useEventHost = () => {
   }, [store, handlePosition])
 
   // Join someone else's group race - creates our own event on their course
-  const joinGroup = useCallback(async (eventCode: string, goals: RaceGoals = {}, routeId?: string) => {
+  const joinGroup = useCallback(async (eventCode: string, goals: RaceGoals = {}, routeId?: string, series?: SeriesChoice) => {
     store.setStarting(true)
     store.setError(null)
     setCanResume(false)
     try {
-      const event = await groupsApi.join(eventCode, goals, routeId)
+      const event = await groupsApi.join(eventCode, goals, routeId, series)
       debugLog(`joinGroup() called - joined ${eventCode}, event Id is ${event.id}`)
       store.setActiveEvent(event)
       resetDistanceTracking()
@@ -297,7 +299,7 @@ export const useEventHost = () => {
       store.setGroupId(groupId)
       return true
     } catch {
-      store.setError('Failed to open your event to other runners. Please try again.')
+      store.setError('Failed to open your run to other runners. Please try again.')
       return false
     }
   }, [store])
@@ -314,7 +316,7 @@ export const useEventHost = () => {
       store.clearActiveEvent()
       return true
     } catch {
-      store.setError('Failed to end event. Please try again.')
+      store.setError('Failed to end run. Please try again.')
       return false
     } finally {
       store.setEnding(false)
@@ -334,7 +336,7 @@ export const useEventHost = () => {
       store.clearActiveEvent()
       return true
     } catch {
-      store.setError('Failed to cancel event. Please try again.')
+      store.setError('Failed to cancel run. Please try again.')
       return false
     } finally {
       store.setEnding(false)

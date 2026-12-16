@@ -33,11 +33,12 @@ const IconYou = ({ active }: { active: boolean }) => (
   </svg>
 )
 
-const tabs = [
-  { label: 'Home',   path: '/',            icon: IconHome },
-  { label: 'Routes', path: '/routes',      icon: IconRoutes },
-  { label: 'Events', path: '/events/past', icon: IconEvents },
-  { label: 'You',    path: '/you',         icon: IconYou },
+const tabs: { label: string; path: string; icon: unknown; also?: string[] }[] = [
+  { label: 'Home',   path: '/',       icon: IconHome },
+  { label: 'Routes', path: '/routes', icon: IconRoutes },
+  // Past runs live under their event, so they light up the Events tab too
+  { label: 'Events', path: '/series', icon: IconEvents, also: ['/events/past', '/runs/'] },
+  { label: 'You',    path: '/you',    icon: IconYou },
 ]
 
 export const TabBar = () => {
@@ -46,7 +47,8 @@ export const TabBar = () => {
 
   const active = (path: string) => {
     if (path === '/') return location.pathname === '/'
-    return location.pathname.startsWith(path)
+    const also = tabs.find((t) => t.path === path)?.also ?? []
+    return [path, ...also].some((p) => location.pathname.startsWith(p))
   }
 
   return (

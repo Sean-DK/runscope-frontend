@@ -399,7 +399,7 @@ export const EventHostScreen = () => {
       {showOpenGroupConfirm && (
         <ConfirmModal
           title="Make it a group race?"
-          message="Other runners can join using your event code and race the same course alongside you. Spectators will see everyone on one map."
+          message="Other runners can join using your run code and race the same course alongside you. Spectators will see everyone on one map."
           confirmLabel="Open to runners"
           onConfirm={handleOpenGroup}
           onCancel={() => setShowOpenGroupConfirm(false)}

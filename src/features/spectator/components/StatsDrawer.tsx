@@ -3,7 +3,8 @@ import { CANCEL_REASONS, EventLocation, RaceEvent } from '../../events/types'
 import { ConnectionStatus, SpectatorStats } from '../types'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { hapticLight } from '../../../shared/utils/haptics'
-import { computeSplits, pacePlanFor, splitUnitMeters } from '../utils/splits'
+import { computeSplits, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../utils/splits'
+import { recordFor, useSplitRecords } from '../../series/hooks/useSplitRecords'
 import { SplitsList } from './SplitsList'
 
 const MILE = 1609.344
@@ -122,6 +123,10 @@ export const StatsDrawer = ({
     [history, event, unitMeters, now, nowMs],
   )
   const pacePlan = useMemo(() => pacePlanFor(event), [event])
+  // Splits that beat everything the runner has done in this event before
+  const records  = useSplitRecords(history ? event.id : null)
+  const record   = recordFor(records, useMetric)
+  const golds    = useMemo(() => goldSplitIndexes(splits ?? [], record), [splits, record])
 
   const isPending   = event.status === 'Pending'
   const isCancelled = event.status === 'Cancelled'
@@ -424,6 +429,7 @@ export const StatsDrawer = ({
                     showTitle={!hasTabs}
                     scroll={hasTabs}
                     listRef={splitsRef}
+                    golds={golds}
                   />
                 </div>
               )}
@@ -434,7 +440,7 @@ export const StatsDrawer = ({
           <div style={{ padding: `0 ${screenPad}px 8px`, textAlign: 'center' }}>
             <p style={{ fontFamily: F.ui, fontSize: 11, color: C.textTertiary, margin: 0 }}>
               {footerText ?? (isCancelled || isFinished
-                ? 'This event has ended'
+                ? 'This run has ended'
                 : connectionStatus === 'Connected'
                 ? 'Auto-refresh · Updates in real time'
                 : connectionStatus === 'Reconnecting'

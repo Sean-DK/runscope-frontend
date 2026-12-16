@@ -41,7 +41,7 @@ export const EventCodeDisplay = ({ eventCode, eventId }: EventCodeDisplayProps) 
       gap:           6,
     }}>
       <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.13em', textTransform: 'uppercase', color: C.textTertiary, margin: 0 }}>
-        Event code
+        Run code
       </p>
       <div style={{ fontFamily: F.mono, fontSize: 40, fontWeight: 700, letterSpacing: '.22em', color: C.volt, margin: '4px 0' }}>
         {eventCode}

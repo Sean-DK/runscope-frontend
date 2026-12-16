@@ -78,12 +78,12 @@ export const JoinEventPage = ({ asRunner = false }: JoinEventPageProps) => {
       {/* Heading */}
       <div style={{ textAlign: 'center', marginTop: 20, marginBottom: 32 }}>
         <h1 style={{ fontFamily: F.display, fontSize: 22, fontWeight: 700, color: C.textPrimary, margin: '0 0 8px', letterSpacing: '-.01em' }}>
-          {asRunner ? 'Join a group race' : 'Enter event code'}
+          {asRunner ? 'Join a group race' : 'Enter run code'}
         </h1>
         <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary, margin: 0, lineHeight: 1.5 }}>
           {asRunner
-            ? "Enter the 6-character event code of anyone already in the race"
-            : 'Ask your runner for their 6-character event code'}
+            ? "Enter the 6-character run code of anyone already in the race"
+            : 'Ask your runner for their 6-character run code'}
         </p>
       </div>
 
@@ -181,7 +181,7 @@ export const JoinEventPage = ({ asRunner = false }: JoinEventPageProps) => {
             transition:   'background .2s, color .2s',
           }}
         >
-          {isJoining ? (asRunner ? 'Finding race...' : 'Joining...') : asRunner ? 'Continue' : 'Join event'}
+          {isJoining ? (asRunner ? 'Finding race...' : 'Joining...') : asRunner ? 'Continue' : 'Join run'}
         </button>
       </div>
 

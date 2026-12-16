@@ -185,7 +185,7 @@ export const useSpectatorSignalR = (eventId: string | null) => {
       // Ignore failures caused by leaving the page mid-connect
       if (stoppedRef.current) return
       store.setConnectionStatus('Disconnected')
-      store.setError('Could not connect to the event. Please refresh to try again.')
+      store.setError('Could not connect to the run. Please refresh to try again.')
     }
   }, [store, startDummy, startDebounceLoop, bufferLocationUpdate])
 

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useAuth } from './features/auth/hooks/useAuth'
@@ -19,7 +19,10 @@ import { UnitSelectPage } from './pages/UnitSelectPage'
 import { SpectatorPage } from './pages/SpectatorPage'
 import { GroupSpectatorPage } from './pages/GroupSpectatorPage'
 import { ReplayPage } from './pages/ReplayPage'
-import { PastEventsPage } from './pages/PastEventsPage'
+import { SeriesListPage } from './pages/SeriesListPage'
+import { SeriesDetailPage } from './pages/SeriesDetailPage'
+import { AddPastRunPage } from './pages/AddPastRunPage'
+import { ManualRunPage } from './pages/ManualRunPage'
 import { PastEventDetailPage } from './pages/PastEventDetailPage'
 import { YouPage } from './pages/YouPage'
 import { Browser } from '@capacitor/browser'
@@ -81,7 +84,11 @@ const AppRoutes = () => {
       <Route path="/routes" element={<AppLayout><RoutesPage /></AppLayout>} />
       <Route path="/routes/:id" element={<AppLayout><RouteDetailPage /></AppLayout>} />
       <Route path="/events/new" element={<AppLayout><EventSetupPage /></AppLayout>} />
-      <Route path="/events/past" element={<AppLayout><PastEventsPage /></AppLayout>} />
+      <Route path="/events/past" element={<Navigate to="/series" replace />} />
+      <Route path="/series" element={<AppLayout><SeriesListPage /></AppLayout>} />
+      <Route path="/series/:id" element={<AppLayout><SeriesDetailPage /></AppLayout>} />
+      <Route path="/series/:id/add" element={<AppLayout><AddPastRunPage /></AppLayout>} />
+      <Route path="/runs/:id" element={<AppLayout><ManualRunPage /></AppLayout>} />
       <Route path="/events/past/:id" element={<AppLayout><PastEventDetailPage /></AppLayout>} />
 
       {/* Authenticated but full-screen - no tab bar */}

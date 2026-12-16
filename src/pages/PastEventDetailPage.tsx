@@ -16,14 +16,14 @@ export const PastEventDetailPage = () => {
     if (!id) return
     eventsApi.getByIdForReview(id)
       .then(setEvent)
-      .catch(() => setError('Event not found.'))
+      .catch(() => setError('Run not found.'))
       .finally(() => setIsLoading(false))
   }, [id])
 
   if (isLoading) {
     return (
       <div style={centerStyle}>
-        <p style={{ color: '#94a3b8' }}>Loading event...</p>
+        <p style={{ color: '#94a3b8' }}>Loading run...</p>
       </div>
     )
   }
@@ -32,14 +32,14 @@ export const PastEventDetailPage = () => {
     return (
       <div style={centerStyle}>
         <p style={{ color: '#fca5a5', marginBottom: 16 }}>
-          {error ?? 'Event not found.'}
+          {error ?? 'Run not found.'}
         </p>
         <button onClick={() => {
             hapticLight()
-            navigate('/events/past')
+            navigate('/series')
          }}
          style={backButtonStyle}>
-          Back to Past Events
+          Back to Events
         </button>
       </div>
     )
@@ -47,7 +47,10 @@ export const PastEventDetailPage = () => {
 
   return (
     <div style={{ flex: 1, overflow: 'auto' }}>
-      <PastEventDetail event={event} />
+      <PastEventDetail
+        event={event}
+        onMoved={(to) => setEvent({ ...event, seriesId: to.seriesId, seriesName: to.seriesName })}
+      />
     </div>
   )
 }

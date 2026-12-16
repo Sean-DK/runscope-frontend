@@ -102,7 +102,7 @@ export const ReplayPage = ({ mode }: { mode: 'event' | 'group' }) => {
         setData({ ...loaded, runners })
       })
       .catch(() => {
-        if (!cancelled) setError(isGroup ? 'Group race not found.' : 'Event not found.')
+        if (!cancelled) setError(isGroup ? 'Group race not found.' : 'Run not found.')
       })
 
     return () => { cancelled = true }

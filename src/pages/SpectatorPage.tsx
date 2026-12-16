@@ -61,6 +61,8 @@ export const SpectatorPage = () => {
             eventCode: '74K291',
             routeId: 'dev-route',
             groupId: null,
+            seriesId: '',
+            seriesName: null,
             route: {
               id: 'dev-route',
               name: 'Morning Half Marathon',
@@ -129,7 +131,7 @@ export const SpectatorPage = () => {
             })
           }, 2000)
         } else {
-          setError('Event not found. The code may be invalid or expired.')
+          setError('Run not found. The code may be invalid or expired.')
         }
       })
 

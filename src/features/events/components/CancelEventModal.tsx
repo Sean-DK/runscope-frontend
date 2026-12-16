@@ -46,7 +46,7 @@ export const CancelEventModal = ({
         {/* Header */}
         <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid #1e293b' }}>
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#fca5a5' }}>
-            Cancel Event?
+            Cancel Run?
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
             Select a reason to let your spectators know.
@@ -127,7 +127,7 @@ export const CancelEventModal = ({
               transition: 'background-color 0.15s ease',
             }}
           >
-            {isLoading ? 'Cancelling...' : 'Cancel Event'}
+            {isLoading ? 'Cancelling...' : 'Cancel Run'}
           </button>
         </div>
       </div>

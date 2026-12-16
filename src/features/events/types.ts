@@ -52,13 +52,15 @@ export interface RaceEvent {
   eventCode: string
   routeId: string
   groupId: string | null    // set when the event is part of a group race
+  seriesId: string          // the event this run is filed under, e.g. Akron Marathon
+  seriesName: string | null
   route: Route
   status: EventStatus
   cancelReason?: CancelReason
-  createdAt: string         // when racer pressed Start Event
+  createdAt: string         // when racer pressed Start Run
   startedAt: string | null  // when start line geofence was crossed
   finishedAt: string | null // when finish line geofence was crossed
-  endedAt: string | null    // when racer pressed End Event
+  endedAt: string | null    // when racer pressed End Run
   lastLocation: EventLocation | null
   targetTimeSeconds: number | null
   prTimeSeconds: number | null

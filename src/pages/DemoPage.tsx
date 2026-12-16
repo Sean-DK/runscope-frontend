@@ -143,6 +143,8 @@ export const DemoPage = () => {
       eventCode:         'DEMO01',
       routeId:           'demo-route',
       groupId:           null,
+      seriesId:          '',
+      seriesName:        null,
       route:             DEMO_ROUTE,
       status,
       cancelReason:      undefined,

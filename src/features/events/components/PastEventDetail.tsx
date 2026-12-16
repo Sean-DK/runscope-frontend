@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RaceEvent, CANCEL_REASONS, EventLocation } from '../types'
 import { eventsApi } from '../api'
-import { computeSplits, pacePlanFor, splitUnitMeters } from '../../spectator/utils/splits'
+import { computeSplits, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../../spectator/utils/splits'
+import { recordFor, useSplitRecords } from '../../series/hooks/useSplitRecords'
+import { MoveRunSheet } from '../../series/components/MoveRunSheet'
+import { EventChip } from '../../series/components/EventChip'
 import { SplitsList } from '../../spectator/components/SplitsList'
 import { C, F, screenPad } from '../../../shared/ds'
 import { hapticLight } from '../../../shared/utils/haptics'
@@ -33,9 +36,12 @@ const fmtPace = (spm: number, metric: boolean): string => {
 const fmtDist = (meters: number, metric: boolean): string =>
   metric ? `${(meters / 1000).toFixed(1)} km` : `${(meters / 1609.344).toFixed(1)} mi`
 
-interface Props { event: RaceEvent }
+interface Props {
+  event:    RaceEvent
+  onMoved?: (to: { seriesId: string; seriesName: string }) => void
+}
 
-export const PastEventDetail = ({ event }: Props) => {
+export const PastEventDetail = ({ event, onMoved }: Props) => {
   const navigate  = useNavigate()
   const { useMetric } = useUnits()
   // Runners close out a finished race with "End race", which marks it Ended
@@ -66,6 +72,10 @@ export const PastEventDetail = ({ event }: Props) => {
   const unitMeters = splitUnitMeters(useMetric)
   const splits     = useMemo(() => computeSplits(history, event, unitMeters, Date.now()), [history, event, unitMeters])
   const canReplay  = !!event.startedAt && history.length > 0
+  const records    = useSplitRecords(event.id)
+  const golds      = useMemo(() => goldSplitIndexes(splits, recordFor(records, useMetric)), [splits, records, useMetric])
+  const [moving, setMoving] = useState(false)
+  const eventName  = event.seriesName ?? event.route.name
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', backgroundColor: C.base }}>
@@ -75,22 +85,22 @@ export const PastEventDetail = ({ event }: Props) => {
         <button
           onClick={() => {
             hapticLight()
-            navigate('/events/past')
+            navigate(event.seriesId ? `/series/${event.seriesId}` : '/series')
           }}
           style={{ background: 'none', border: 'none', color: C.textSecondary, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: F.ui, fontSize: 14, padding: '4px 0' }}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.textSecondary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15 18 9 12 15 6" />
           </svg>
-          Events
+          <span style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{event.seriesName ?? 'Events'}</span>
         </button>
       </div>
 
-      {/* Route name + date */}
+      {/* Event name + date and route */}
       <div style={{ padding: `14px ${screenPad}px 0` }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <h1 style={{ fontFamily: F.display, fontSize: 22, fontWeight: 700, letterSpacing: '-.02em', color: C.textPrimary, margin: 0, flex: 1 }}>
-            {event.route.name}
+            {eventName}
           </h1>
           {newPr && (
             <span style={{ fontFamily: F.ui, fontSize: 10, fontWeight: 700, color: C.volt, background: 'rgba(200,249,78,0.12)', padding: '3px 7px', borderRadius: 6, letterSpacing: '.06em', flexShrink: 0, marginTop: 4 }}>
@@ -99,9 +109,22 @@ export const PastEventDetail = ({ event }: Props) => {
           )}
         </div>
         <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: '6px 0 0' }}>
-          {fmtDate(event.createdAt)}{event.lastLocation ? ` · ${distTotal}` : ''}
+          {fmtDate(event.createdAt)}
+          {event.route.name !== eventName ? ` · ${event.route.name}` : ''}
+          {event.lastLocation ? ` · ${distTotal}` : ''}
         </p>
+        {event.seriesId && <EventChip name={eventName} onMove={() => setMoving(true)} />}
       </div>
+
+      {moving && (
+        <MoveRunSheet
+          runId={event.id}
+          currentId={event.seriesId}
+          suggestName={event.route.name}
+          onClose={() => setMoving(false)}
+          onMoved={(to) => { setMoving(false); onMoved?.(to) }}
+        />
+      )}
 
       {/* Cancelled notice */}
       {isCancelled && (
@@ -139,7 +162,7 @@ export const PastEventDetail = ({ event }: Props) => {
       {/* Splits */}
       {splits.length > 0 && (
         <div style={{ margin: `16px ${screenPad}px 0`, padding: '14px 16px 16px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
-          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} plan={pacePlanFor(event)} finish={isFinished && seconds !== null ? { label: 'Final', seconds } : null} />
+          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} plan={pacePlanFor(event)} finish={isFinished && seconds !== null ? { label: 'Final', seconds } : null} golds={golds} />
         </div>
       )}
 

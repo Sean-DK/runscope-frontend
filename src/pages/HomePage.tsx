@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/hooks/useAuth'
+import { seriesApi } from '../features/series/api'
 import { routesApi } from '../features/routes/api'
-import { eventsApi } from '../features/events/api'
 import { AppHeader } from '../shared/components/AppHeader'
 import { TabBar } from '../shared/components/TabBar'
 import { C, F, screenPad } from '../shared/ds'
@@ -85,7 +85,7 @@ const SignedOutHome = () => {
         <ChoiceCard
           eyebrow="For runners"
           title="I'm running"
-          subtitle="Create routes, host events, and share your progress in real time."
+          subtitle="Create routes, host runs, and share your progress in real time."
           primary
           icon={<CircularArrowIcon color={C.base} />}
           onClick={() => {
@@ -96,7 +96,7 @@ const SignedOutHome = () => {
         <ChoiceCard
           eyebrow="For spectators"
           title="I'm spectating"
-          subtitle="Follow a racer live with a 6-character event code."
+          subtitle="Follow a racer live with a 6-character run code."
           primary={false}
           icon={<ArrowIcon color={C.volt} />}
           onClick={() => {
@@ -133,7 +133,7 @@ const SignedInHome = () => {
 
   useEffect(() => {
     routesApi.getAll().then((r) => setRouteCount(r.length)).catch(() => {})
-    eventsApi.getPast().then((e) => setEventCount(e.length)).catch(() => {})
+    seriesApi.list().then((s) => setEventCount(s.length)).catch(() => {})
   }, [])
 
   const firstName = user?.name?.split(' ')[0] ?? 'there'
@@ -226,12 +226,12 @@ const SignedInHome = () => {
             }}
           />
           <StatCard
-            label="Past events"
+            label="Events"
             value={eventCount}
             icon={<EventIcon />}
             onClick={() => {
                 hapticLight()
-                navigate('/events/past')
+                navigate('/series')
             }}
           />
         </div>
@@ -239,7 +239,7 @@ const SignedInHome = () => {
         {/* Join an event (spectate) */}
         <RowButton
           icon={<JoinIcon />}
-          title="Join an event"
+          title="Join a run"
           subtitle="Watch a runner with their 6-character code"
           onClick={() => {
             hapticLight()

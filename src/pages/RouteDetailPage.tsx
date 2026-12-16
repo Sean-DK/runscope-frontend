@@ -155,10 +155,10 @@ export const RouteDetailPage = () => {
               </div>
               <div>
                 <p style={{ fontFamily: F.ui, fontSize: 16, fontWeight: 700, color: C.textPrimary, margin: 0 }}>
-                  This route has past events
+                  This route has past runs
                 </p>
                 <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: '2px 0 0' }}>
-                  Deleting it will also delete all event history for this route.
+                  Deleting it will also delete all run history for this route.
                 </p>
               </div>
             </div>
@@ -190,7 +190,7 @@ export const RouteDetailPage = () => {
                   cursor:       isDeleting ? 'not-allowed' : 'pointer',
                 }}
               >
-                Delete route and all events
+                Delete route and all runs
               </button>
               <button
                 onClick={() => setShowForceDelete(false)}

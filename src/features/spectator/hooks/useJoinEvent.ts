@@ -9,7 +9,7 @@ export const useJoinEvent = () => {
 
   const lookup = useCallback(async (code: string) => {
     if (!code.trim()) {
-      setError('Please enter an event code.')
+      setError('Please enter a run code.')
       return null
     }
 
@@ -19,7 +19,7 @@ export const useJoinEvent = () => {
     try {
       return await spectatorApi.getEventByCode(code.trim())
     } catch {
-      setError('Event not found. Check the code and try again.')
+      setError('Run not found. Check the code and try again.')
       return null
     } finally {
       setIsJoining(false)
@@ -44,7 +44,7 @@ export const useJoinEvent = () => {
     if (!event) return
 
     if (!event.groupId) {
-      setError("This runner hasn't opened their event to other runners yet.")
+      setError("This runner hasn't opened their run to other runners yet.")
       return
     }
     if (event.status !== 'Pending' && event.status !== 'Active') {
