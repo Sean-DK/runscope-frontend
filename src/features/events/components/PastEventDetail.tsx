@@ -139,7 +139,7 @@ export const PastEventDetail = ({ event }: Props) => {
       {/* Splits */}
       {splits.length > 0 && (
         <div style={{ margin: `16px ${screenPad}px 0`, padding: '14px 16px 16px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
-          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} plan={pacePlanFor(event)} />
+          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} plan={pacePlanFor(event)} finish={isFinished && seconds !== null ? { label: 'Final', seconds } : null} />
         </div>
       )}
 

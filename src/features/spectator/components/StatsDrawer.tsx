@@ -142,6 +142,13 @@ export const StatsDrawer = ({
   const prFinish       = fmtElapsed(event.prTimeSeconds)
   const eta            = fmtETA(stats.estimatedFinishTimestamp)
 
+  // Beside the goal above the splits: the same estimate as the Est. finish card, or the real thing once done
+  const splitsFinish = event.finishedAt && liveElapsed !== null
+    ? { label: 'Final', seconds: liveElapsed }
+    : stats.elapsedSeconds !== null && stats.estimatedFinishSeconds !== null
+    ? { label: 'Current', seconds: stats.elapsedSeconds + stats.estimatedFinishSeconds }
+    : null
+
   // Live: stat cards + splits when expanded. Over: the summary card, with
   // splits still a tap away if there are any.
   const showStatGrid = !isCancelled && !isFinished
@@ -413,6 +420,7 @@ export const StatsDrawer = ({
                     useMetric={useMetric}
                     unitMeters={unitMeters}
                     plan={pacePlan}
+                    finish={splitsFinish}
                     showTitle={!hasTabs}
                     scroll={hasTabs}
                     listRef={splitsRef}
