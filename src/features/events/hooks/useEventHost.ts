@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useEventStore } from '../store/eventStore'
 import { locationService } from '../services/locationService.ts'
 import { useGeofence } from './useGeofence'
 import { useOfflineBuffer } from './useOfflineBuffer'
 import { eventsApi } from '../api'
 import { groupsApi } from '../../groups/api'
-import { apiErrorMessage } from '../../../shared/utils/fetchClient'
+import { ApiError, apiErrorMessage } from '../../../shared/utils/fetchClient'
 import { CancelReason, EventLocation } from '../types'
 import { getOrderedRouteCoordinates, projectDistanceAlongRoute } from '../../routes/utils/routeGeometry'
 import { Capacitor } from '@capacitor/core'
@@ -26,6 +26,8 @@ export const useEventHost = () => {
   const maxDistanceRef  = useRef<number>(0)
   const offlineBuffer   = useOfflineBuffer(store.activeEvent?.id ?? '')
   const finishGeofenceResetRef = useRef<(() => void) | null>(null)
+  // Set when starting/joining was refused because a race is already in progress
+  const [canResume, setCanResume] = useState(false)
 
   useEffect(() => {
     const handleOnline = () => offlineBuffer.flushBuffer()
@@ -208,11 +210,20 @@ export const useEventHost = () => {
       if (!event) return false
 
       debugLog(`rehydrateActiveEvent() called - event Id is ${event.id}`)
+      store.setError(null)
       store.setActiveEvent(event)
       if (event.startedAt) store.setHasTriggeredStartLine(true)
       if (event.finishedAt) store.setHasTriggeredFinishLine(true)
 
       resetDistanceTracking()
+
+      // Pick up from the distance already covered, so the finish line still
+      // counts and the projection can't snap back to an earlier part of the course
+      const last = event.lastLocation
+      if (event.startedAt && last && Date.parse(last.timestamp) >= Date.parse(event.startedAt)) {
+        maxDistanceRef.current = last.distanceFromStart
+        debugLog(`rehydrateActiveEvent() - resuming from ${last.distanceFromStart.toFixed(1)}m`)
+      }
 
       if (event.status === 'Pending' || event.status === 'Active') {
         locationService.start(handlePosition)
@@ -224,6 +235,17 @@ export const useEventHost = () => {
     }
   }, [store, handlePosition])
 
+  // A 409 from start/join usually means a race is still running (e.g. the app
+  // was closed mid-race). If so, offer to go back to it rather than dead-ending.
+  const checkForOngoingEvent = async (err: unknown) => {
+    if (!(err instanceof ApiError) || err.status !== 409) return
+    try {
+      setCanResume(!!(await eventsApi.getActive()))
+    } catch {
+      // Leave the error message as it is
+    }
+  }
+
   const startEvent = useCallback(async (
     routeId: string,
     targetTimeSeconds?: number,
@@ -232,6 +254,7 @@ export const useEventHost = () => {
   ) => {
     store.setStarting(true)
     store.setError(null)
+    setCanResume(false)
     try {
       const event = await eventsApi.create(routeId, targetTimeSeconds, prTimeSeconds, openToGroup)
       debugLog(`startEvent() called - event Id is ${event.id}`)
@@ -240,6 +263,7 @@ export const useEventHost = () => {
       locationService.start(handlePosition)
     } catch (err) {
       store.setError(apiErrorMessage(err, 'Failed to start event. Please try again.'))
+      await checkForOngoingEvent(err)
     } finally {
       store.setStarting(false)
     }
@@ -249,6 +273,7 @@ export const useEventHost = () => {
   const joinGroup = useCallback(async (eventCode: string, targetTimeSeconds?: number, prTimeSeconds?: number) => {
     store.setStarting(true)
     store.setError(null)
+    setCanResume(false)
     try {
       const event = await groupsApi.join(eventCode, targetTimeSeconds, prTimeSeconds)
       debugLog(`joinGroup() called - joined ${eventCode}, event Id is ${event.id}`)
@@ -257,6 +282,7 @@ export const useEventHost = () => {
       locationService.start(handlePosition)
     } catch (err) {
       store.setError(apiErrorMessage(err, 'Failed to join the group race. Please try again.'))
+      await checkForOngoingEvent(err)
     } finally {
       store.setStarting(false)
     }
@@ -324,6 +350,7 @@ export const useEventHost = () => {
     hasTriggeredStartLine:  store.hasTriggeredStartLine,
     hasTriggeredFinishLine: store.hasTriggeredFinishLine,
     elapsedSeconds:         store.elapsedSeconds,
+    canResume,
     rehydrateActiveEvent,
     startEvent,
     joinGroup,

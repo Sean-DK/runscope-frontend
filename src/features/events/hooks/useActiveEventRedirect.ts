@@ -1,48 +1,51 @@
-import { useCallback } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../auth/store/authStore'
 import { useEventStore } from '../store/eventStore'
 import { eventsApi } from '../api'
 
-// Pages where we should NOT redirect even if there's an active event
-// (the host page itself, and the event setup page)
+// Pages a runner with a race in progress shouldn't be pulled away from:
+// the host screen itself, anything spectator-facing, and the sign-in flow
 const EXEMPT_PATHS = [
-  '/events',
-  '/groups',
-  '/sign-in',
-  '/auth/callback',
+  /^\/events\/[^/]+\/(host|watch|units|replay)$/,
+  /^\/groups\/[^/]+\/(watch|units|replay)$/,
+  /^\/join$/,
+  /^\/routes\/shared\//,
+  /^\/sign-in$/,
+  /^\/auth\/callback$/,
+  /^\/demo$/,
+  /^\/haptics-test$/,
 ]
 
+const isExempt = (pathname: string) => EXEMPT_PATHS.some((p) => p.test(pathname))
+
+// Sends a runner back to their race if they reopen the app while one is
+// still going (e.g. the app was closed mid-race). Runs once per signed-in
+// session, as soon as they land on a page where taking over is fine.
 export const useActiveEventRedirect = () => {
-  const navigate = useNavigate()
-  const location = useLocation()
+  const navigate   = useNavigate()
+  const location   = useLocation()
   const isSignedIn = useAuthStore((state) => state.isSignedIn)
-  const setActiveEvent = useEventStore((state) => state.setActiveEvent)
-  const setHasTriggeredStartLine = useEventStore((state) => state.setHasTriggeredStartLine)
-  const setHasTriggeredFinishLine = useEventStore((state) => state.setHasTriggeredFinishLine)
+  const checkedRef = useRef(false)
 
-  const check = useCallback(async () => {
-    if (!isSignedIn) return
-
-    // Don't redirect if already on an event-related page
-    const isExempt = EXEMPT_PATHS.some((p) => location.pathname.startsWith(p))
-    if (isExempt) return
-
-    try {
-      const event = await eventsApi.getActive()
-      if (!event) return
-
-      // Restore store state
-      setActiveEvent(event)
-      if (event.startedAt) setHasTriggeredStartLine(true)
-      if (event.finishedAt) setHasTriggeredFinishLine(true)
-
-      // Redirect to host page
-      navigate(`/events/${event.id}/host`)
-    } catch {
-      // No active event or error - proceed normally
+  useEffect(() => {
+    if (!isSignedIn) {
+      checkedRef.current = false
+      return
     }
-  }, [isSignedIn, location.pathname, navigate, setActiveEvent, setHasTriggeredStartLine, setHasTriggeredFinishLine])
+    if (checkedRef.current || isExempt(location.pathname)) return
+    // Already racing in this session - nothing to recover
+    if (useEventStore.getState().activeEvent) return
 
-  return { check }
+    checkedRef.current = true
+    eventsApi.getActive()
+      .then((event) => {
+        // The host page restores the rest (location tracking, distance so far)
+        if (event) navigate(`/events/${event.id}/host`, { replace: true })
+      })
+      .catch(() => {
+        // Couldn't reach the server - try again on the next page
+        checkedRef.current = false
+      })
+  }, [isSignedIn, location.pathname, navigate])
 }

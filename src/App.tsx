@@ -29,12 +29,12 @@ import { HapticsTestPage } from './pages/HapticsTestPage'
 const AppRoutes = () => {
   const navigate = useNavigate()
   const { checkSession } = useAuth()
-  const { check: checkActiveEvent } = useActiveEventRedirect()
+
+  // Puts the runner back into a race still in progress once they're signed in
+  useActiveEventRedirect()
 
   useEffect(() => {
-    checkSession().then(() => {
-      checkActiveEvent()
-    })
+    checkSession()
   }, [])
 
   useEffect(() => {

@@ -383,6 +383,7 @@ const ConfirmStep = ({
   error,
   onStart,
   onBack,
+  onResume,
 }: {
   route:             Route
   targetTimeSeconds: number | null
@@ -393,6 +394,7 @@ const ConfirmStep = ({
   error:             string | null
   onStart:           () => void
   onBack:            () => void
+  onResume:          (() => void) | null   // a race is already in progress - go back to it
 }) => (
   <StepShell title="Ready to race?" onBack={onBack}>
     {/* Summary card */}
@@ -413,6 +415,29 @@ const ConfirmStep = ({
 
     {error && (
       <p style={{ fontFamily: F.ui, fontSize: 13, color: C.red, margin: 0, textAlign: 'center' }}>{error}</p>
+    )}
+
+    {onResume && (
+      <button
+        onClick={() => {
+          hapticLight()
+          onResume()
+        }}
+        style={{
+          width:        '100%',
+          padding:      '14px',
+          borderRadius: 14,
+          border:       `1px solid ${C.hairline}`,
+          background:   C.elevated,
+          color:        C.textPrimary,
+          fontFamily:   F.ui,
+          fontSize:     15,
+          fontWeight:   700,
+          cursor:       'pointer',
+        }}
+      >
+        Resume your event
+      </button>
     )}
 
     <div style={{ marginTop: 'auto' }}>
@@ -518,7 +543,7 @@ export const EventSetupPage = () => {
   // Joining someone else's group race - the code is any runner's event code in that group
   const groupCode      = searchParams.get('groupCode')?.toUpperCase() ?? null
   const isJoining      = !!groupCode
-  const { startEvent, joinGroup, isStarting, error, activeEvent } = useEventHost()
+  const { startEvent, joinGroup, rehydrateActiveEvent, canResume, isStarting, error, activeEvent } = useEventHost()
   const { useMetric }  = useUnits()
 
   const [route, setRoute]                       = useState<Route | null>(null)
@@ -640,6 +665,8 @@ export const EventSetupPage = () => {
         error={error}
         onStart={handleStart}
         onBack={() => setStep('pr')}
+        // Restoring the event sends us to the host screen (see the activeEvent effect)
+        onResume={canResume ? () => { rehydrateActiveEvent() } : null}
       />
     )
   }
