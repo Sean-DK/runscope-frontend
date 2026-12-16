@@ -117,7 +117,8 @@ export const useEventHost = () => {
 
     const position: [number, number] = [coords.longitude, coords.latitude]
 
-    startGeofence.check(position)
+    // Each line only needs checking until it's been crossed
+    if (!store.hasTriggeredStartLine) startGeofence.check(position)
 
     const now = Date.now()
 
@@ -138,7 +139,7 @@ export const useEventHost = () => {
 
     //debugLog(`pos update - lat=${coords.latitude.toFixed(6)} lng=${coords.longitude.toFixed(6)} acc=${coords.accuracy?.toFixed(1)}m projected=${projectedDistance.toFixed(1)}m maxDist=${maxDistanceRef.current.toFixed(1)}m`)
 
-    if (store.hasTriggeredStartLine) finishGeofence.check(position)
+    if (store.hasTriggeredStartLine && !store.hasTriggeredFinishLine) finishGeofence.check(position)
 
     paceHistoryRef.current.push({ timestamp: now, distanceFromStart })
 
