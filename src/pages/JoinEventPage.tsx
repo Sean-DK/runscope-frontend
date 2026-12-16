@@ -1,15 +1,21 @@
 import { useNavigate } from 'react-router-dom'
 import { useJoinEvent } from '../features/spectator/hooks/useJoinEvent'
+import { GroupIcon } from '../features/events/components/GroupRaceCard'
 import { C, F, screenPad } from '../shared/ds'
 import { useRef, useState } from 'react'
 import { hapticLight, hapticMedium } from '../shared/utils/haptics'
 
 const MAX = 6
 
-export const JoinEventPage = () => {
+interface JoinEventPageProps {
+  // Runner joining a group race rather than a spectator
+  asRunner?: boolean
+}
+
+export const JoinEventPage = ({ asRunner = false }: JoinEventPageProps) => {
   const navigate = useNavigate()
   const [code, setCode] = useState('')
-  const { joinByCode, isJoining, error } = useJoinEvent()
+  const { joinByCode, joinAsRunner, isJoining, error } = useJoinEvent()
   const inputRef = useRef<HTMLInputElement>(null)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -18,7 +24,11 @@ export const JoinEventPage = () => {
   }
 
   const ready = code.length === MAX
-  const handleJoin = () => { if (ready) joinByCode(code) }
+  const handleJoin = () => {
+    if (!ready) return
+    if (asRunner) joinAsRunner(code)
+    else joinByCode(code)
+  }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && ready) handleJoin()
@@ -55,19 +65,25 @@ export const JoinEventPage = () => {
           background: C.elevated, border: `1px solid ${C.hairline}`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke={C.volt} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
+          {asRunner ? (
+            <GroupIcon size={30} />
+          ) : (
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke={C.volt} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          )}
         </div>
       </div>
 
       {/* Heading */}
       <div style={{ textAlign: 'center', marginTop: 20, marginBottom: 32 }}>
         <h1 style={{ fontFamily: F.display, fontSize: 22, fontWeight: 700, color: C.textPrimary, margin: '0 0 8px', letterSpacing: '-.01em' }}>
-          Enter event code
+          {asRunner ? 'Join a group race' : 'Enter event code'}
         </h1>
         <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary, margin: 0, lineHeight: 1.5 }}>
-          Ask your runner for their 6-character event code
+          {asRunner
+            ? "Enter the 6-character event code of anyone already in the race"
+            : 'Ask your runner for their 6-character event code'}
         </p>
       </div>
 
@@ -165,7 +181,7 @@ export const JoinEventPage = () => {
             transition:   'background .2s, color .2s',
           }}
         >
-          {isJoining ? 'Joining...' : 'Join event'}
+          {isJoining ? (asRunner ? 'Finding race...' : 'Joining...') : asRunner ? 'Continue' : 'Join event'}
         </button>
       </div>
 

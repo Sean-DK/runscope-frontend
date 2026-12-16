@@ -21,6 +21,7 @@ interface EventState {
   setStartedAt: (timestamp: string) => void
   setFinishedAt: (timestamp: string) => void
   setCancelReason: (reason: CancelReason) => void
+  setGroupId: (groupId: string) => void
   setStarting: (starting: boolean) => void
   setEnding: (ending: boolean) => void
   setError: (error: string | null) => void
@@ -69,6 +70,12 @@ export const useEventStore = create<EventState>((set, get) => ({
   setCancelReason: (reason) => set((state) => ({
     activeEvent: state.activeEvent
       ? { ...state.activeEvent, cancelReason: reason }
+      : null,
+  })),
+
+  setGroupId: (groupId) => set((state) => ({
+    activeEvent: state.activeEvent
+      ? { ...state.activeEvent, groupId }
       : null,
   })),
 

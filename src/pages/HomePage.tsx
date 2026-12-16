@@ -8,6 +8,7 @@ import { TabBar } from '../shared/components/TabBar'
 import { C, F, screenPad } from '../shared/ds'
 import { StatCard } from '../shared/components/StatCard'
 import { hapticLight } from '../shared/utils/haptics'
+import { GroupIcon } from '../features/events/components/GroupRaceCard'
 
 // ──────────────────────────────────────────────────────────
 // Loading screen
@@ -95,7 +96,7 @@ const SignedOutHome = () => {
         <ChoiceCard
           eyebrow="For spectators"
           title="I'm spectating"
-          subtitle="Follow a racer live with a 6-digit event code."
+          subtitle="Follow a racer live with a 6-character event code."
           primary={false}
           icon={<ArrowIcon color={C.volt} />}
           onClick={() => {
@@ -235,43 +236,27 @@ const SignedInHome = () => {
           />
         </div>
 
-        {/* Join an event */}
-        <button
+        {/* Join an event (spectate) */}
+        <RowButton
+          icon={<JoinIcon />}
+          title="Join an event"
+          subtitle="Watch a runner with their 6-character code"
           onClick={() => {
             hapticLight()
             navigate('/join')
           }}
-          style={{
-            display:        'flex',
-            alignItems:     'center',
-            justifyContent: 'space-between',
-            width:          '100%',
-            padding:        '16px 18px',
-            borderRadius:   18,
-            border:         `1px solid ${C.hairline}`,
-            background:     C.surface,
-            color:          C.textPrimary,
-            fontFamily:     F.ui,
-            fontSize:       15,
-            fontWeight:     600,
-            cursor:         'pointer',
-            textAlign:      'left',
+        />
+
+        {/* Join a group race (run) */}
+        <RowButton
+          icon={<GroupIcon />}
+          title="Join a group race"
+          subtitle="Race alongside a friend using their code"
+          onClick={() => {
+            hapticLight()
+            navigate('/groups/join')
           }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{
-              width: 36, height: 36, borderRadius: 10,
-              background: C.elevated, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <JoinIcon />
-            </div>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: C.textPrimary }}>Join an event</div>
-              <div style={{ fontSize: 12, color: C.textSecondary, marginTop: 1 }}>Enter a 6-digit code</div>
-            </div>
-          </div>
-          <ChevronRight />
-        </button>
+        />
       </div>
     </div>
   )
@@ -355,6 +340,46 @@ const ChoiceCard = ({
       </p>
     </div>
     <div style={{ flexShrink: 0 }}>{icon}</div>
+  </button>
+)
+
+const RowButton = ({
+  icon, title, subtitle, onClick,
+}: {
+  icon: React.ReactNode; title: string; subtitle: string; onClick: () => void
+}) => (
+  <button
+    onClick={onClick}
+    style={{
+      display:        'flex',
+      alignItems:     'center',
+      justifyContent: 'space-between',
+      width:          '100%',
+      padding:        '16px 18px',
+      borderRadius:   18,
+      border:         `1px solid ${C.hairline}`,
+      background:     C.surface,
+      color:          C.textPrimary,
+      fontFamily:     F.ui,
+      fontSize:       15,
+      fontWeight:     600,
+      cursor:         'pointer',
+      textAlign:      'left',
+    }}
+  >
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{
+        width: 36, height: 36, borderRadius: 10,
+        background: C.elevated, display: 'flex', alignItems: 'center', justifyContent: 'center',
+      }}>
+        {icon}
+      </div>
+      <div>
+        <div style={{ fontSize: 15, fontWeight: 600, color: C.textPrimary }}>{title}</div>
+        <div style={{ fontSize: 12, color: C.textSecondary, marginTop: 1 }}>{subtitle}</div>
+      </div>
+    </div>
+    <ChevronRight />
   </button>
 )
 

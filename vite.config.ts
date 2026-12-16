@@ -5,12 +5,18 @@ import fs from 'fs'
 
 const isCapacitor = process.env.BUILD_TARGET === 'capacitor'
 
+// Local HTTPS certs for the dev server (needed for geolocation on devices).
+// Optional so builds work on machines that don't have them.
+const hasDevCerts = fs.existsSync('.cert/localhost-key.pem') && fs.existsSync('.cert/localhost.pem')
+
 export default defineConfig({
   server: {
-    https: {
-      key: fs.readFileSync('.cert/localhost-key.pem'),
-      cert: fs.readFileSync('.cert/localhost.pem'),
-    },
+    https: hasDevCerts
+      ? {
+          key: fs.readFileSync('.cert/localhost-key.pem'),
+          cert: fs.readFileSync('.cert/localhost.pem'),
+        }
+      : undefined,
     port: 5173,
   },
   plugins: [

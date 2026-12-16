@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import { RaceEvent, CANCEL_REASONS } from '../types'
 import { C, F, screenPad } from '../../../shared/ds'
 import { hapticLight } from '../../../shared/utils/haptics'
+import { useUnits } from '../../../shared/hooks/useUnits'
+import { finishSeconds, isNewPr } from '../utils/raceResults'
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
@@ -9,8 +11,7 @@ const fmtDate = (iso: string) =>
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
 
-const fmtDuration = (a: string, b: string): string => {
-  const s   = Math.floor((new Date(b).getTime() - new Date(a).getTime()) / 1000)
+const fmtSeconds = (s: number): string => {
   const h   = Math.floor(s / 3600)
   const m   = Math.floor((s % 3600) / 60)
   const sec = s % 60
@@ -18,27 +19,35 @@ const fmtDuration = (a: string, b: string): string => {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`
 }
 
-const fmtPace = (spm: number): string => {
-  const spu = spm / (1609.344 / 1000)
+const fmtPace = (spm: number, metric: boolean): string => {
+  const spu = metric ? spm / (1609.344 / 1000) : spm
   const m = Math.floor(spu / 60)
   const s = Math.round(spu % 60)
-  return `${m}:${String(s).padStart(2, '0')} /km`
+  return `${m}:${String(s).padStart(2, '0')} ${metric ? '/km' : '/mi'}`
 }
+
+const fmtDist = (meters: number, metric: boolean): string =>
+  metric ? `${(meters / 1000).toFixed(1)} km` : `${(meters / 1609.344).toFixed(1)} mi`
 
 interface Props { event: RaceEvent }
 
 export const PastEventDetail = ({ event }: Props) => {
   const navigate  = useNavigate()
-  const isFinished = event.status === 'Finished'
+  const { useMetric } = useUnits()
+  // Runners close out a finished race with "End race", which marks it Ended
+  const isFinished = !!event.finishedAt && (event.status === 'Finished' || event.status === 'Ended')
   const isCancelled = event.status === 'Cancelled'
   const cancelLabel = isCancelled && event.cancelReason
     ? CANCEL_REASONS.find((r) => r.value === event.cancelReason)?.label
     : null
 
-  const duration   = event.startedAt && event.finishedAt ? fmtDuration(event.startedAt, event.finishedAt) : null
+  const seconds    = finishSeconds(event)
+  const duration   = seconds !== null ? fmtSeconds(seconds) : null
+  const newPr      = isNewPr(event)
+  const prMargin   = newPr && seconds !== null && event.prTimeSeconds !== null ? fmtSeconds(event.prTimeSeconds - seconds) : null
   const avgPace    = event.lastLocation?.averagePaceSecondsPerMile ?? null
   const distCovered = event.lastLocation?.distanceFromStart ?? null
-  const distKm     = event.route.totalDistance ? `${(event.route.totalDistance / 1000).toFixed(1)} km` : '--'
+  const distTotal  = event.route.totalDistance ? fmtDist(event.route.totalDistance, useMetric) : '--'
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', backgroundColor: C.base }}>
@@ -65,14 +74,14 @@ export const PastEventDetail = ({ event }: Props) => {
           <h1 style={{ fontFamily: F.display, fontSize: 22, fontWeight: 700, letterSpacing: '-.02em', color: C.textPrimary, margin: 0, flex: 1 }}>
             {event.route.name}
           </h1>
-          {isFinished && (
+          {newPr && (
             <span style={{ fontFamily: F.ui, fontSize: 10, fontWeight: 700, color: C.volt, background: 'rgba(200,249,78,0.12)', padding: '3px 7px', borderRadius: 6, letterSpacing: '.06em', flexShrink: 0, marginTop: 4 }}>
               PR
             </span>
           )}
         </div>
         <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: '6px 0 0' }}>
-          {fmtDate(event.createdAt)}{event.lastLocation ? ` · ${distKm}` : ''}
+          {fmtDate(event.createdAt)}{event.lastLocation ? ` · ${distTotal}` : ''}
         </p>
       </div>
 
@@ -94,14 +103,19 @@ export const PastEventDetail = ({ event }: Props) => {
           <div style={{ fontFamily: F.display, fontSize: 50, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: isFinished ? C.volt : C.textPrimary, letterSpacing: '-.02em', lineHeight: 1 }}>
             {duration}
           </div>
+          {prMargin && (
+            <p style={{ fontFamily: F.ui, fontSize: 13, fontWeight: 600, color: C.volt, margin: '10px 0 0' }}>
+              Personal best by {prMargin}
+            </p>
+          )}
         </div>
       )}
 
       {/* 3-cell stat strip */}
       <div style={{ display: 'flex', margin: `12px ${screenPad}px 0`, background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16, overflow: 'hidden' }}>
-        <StatCell label="Distance" value={distCovered ? `${(distCovered / 1000).toFixed(1)} km` : '--'} />
+        <StatCell label="Distance" value={distCovered ? fmtDist(distCovered, useMetric) : '--'} />
         <div style={{ width: 1, background: C.hairline }} />
-        <StatCell label="Avg pace" value={avgPace !== null ? fmtPace(avgPace) : '--'} />
+        <StatCell label="Avg pace" value={avgPace !== null ? fmtPace(avgPace, useMetric) : '--'} />
       </div>
 
       {/* Timeline */}

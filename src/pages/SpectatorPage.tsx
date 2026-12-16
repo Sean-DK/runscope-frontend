@@ -6,6 +6,7 @@ import { SpectatorMap } from '../features/spectator/components/SpectatorMap'
 import { spectatorApi } from '../features/spectator/api'
 import { C, F } from '../shared/ds'
 import { SpectatorStats } from '../features/spectator/components/SpectatorStats'
+import { SpectatorTopBar, badgeForStatus } from '../features/spectator/components/SpectatorTopBar'
 
 // Flattened path used to simulate the racer moving along the dummy route in dev mode
 const DEV_ROUTE_PATH: [number, number][] = [
@@ -26,6 +27,15 @@ export const SpectatorPage = () => {
 
   useSpectatorSignalR(event ? id ?? null : null)
 
+  // Runners in a group race are watched from the group view, focused on this runner.
+  // Also kicks in live if the runner opens their event up while we're watching.
+  useEffect(() => {
+    if (!id || !event?.groupId) return
+    const params = new URLSearchParams(searchParams)
+    params.set('runner', id)
+    navigate(`/groups/${event.groupId}/watch?${params.toString()}`, { replace: true })
+  }, [event?.groupId])
+
   useEffect(() => {
     if (!id) { navigate('/join'); return }
     if (!searchParams.get('units')) { navigate(`/events/${id}/units`); return }
@@ -44,6 +54,7 @@ export const SpectatorPage = () => {
             id: 'dev-event',
             eventCode: '74K291',
             routeId: 'dev-route',
+            groupId: null,
             route: {
               id: 'dev-route',
               name: 'Morning Half Marathon',
@@ -149,52 +160,11 @@ export const SpectatorPage = () => {
         <SpectatorMap />
       </div>
 
-      {/* Top overlays: name pill + LIVE badge */}
-      <div style={{
-        position: 'absolute', top: 16, left: 16, right: 16, zIndex: 10,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      }}>
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 8,
-          padding: '7px 14px 7px 8px', borderRadius: 100,
-          background: 'rgba(10,11,13,.75)', backdropFilter: 'blur(10px)',
-          border: `1px solid ${C.hairline}`,
-        }}>
-          <div style={{
-            width: 26, height: 26, borderRadius: '50%',
-            background: C.elevated, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontFamily: F.display, fontSize: 10, fontWeight: 700, color: C.textPrimary, flexShrink: 0,
-          }}>
-            {event.route.name.slice(0, 1).toUpperCase()}
-          </div>
-          <span style={{ fontFamily: F.ui, fontSize: 13, fontWeight: 600, color: C.textPrimary }}>
-            {event.route.name}
-          </span>
-        </div>
-
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6,
-          padding: '6px 12px', borderRadius: 100,
-          background: 'rgba(200,249,78,0.15)', backdropFilter: 'blur(8px)',
-          border: '1px solid rgba(200,249,78,0.2)',
-          fontFamily: F.ui, fontSize: 11, fontWeight: 700, color: C.volt, letterSpacing: '.04em',
-        }}>
-          <span style={{ width: 5, height: 5, borderRadius: '50%', background: C.volt, animation: 'rsBlink 1.2s infinite' }} />
-          LIVE
-        </span>
-      </div>
-
-      {/* Connection status bar */}
-      {connectionStatus !== 'Connected' && (
-        <div style={{
-          position: 'absolute', top: 60, left: 16, right: 16, zIndex: 10,
-          padding: '7px 14px', borderRadius: 10,
-          background: 'rgba(10,11,13,.85)', backdropFilter: 'blur(8px)',
-          fontFamily: F.ui, fontSize: 12, color: C.textSecondary, textAlign: 'center',
-        }}>
-          {connectionStatus === 'Disconnected' ? 'Connection lost - pull to refresh' : 'Connecting to racer...'}
-        </div>
-      )}
+      <SpectatorTopBar
+        title={event.route.name}
+        badge={badgeForStatus(event.status)}
+        connectionStatus={connectionStatus}
+      />
 
       <SpectatorStats useMetric={useMetric} />
     </div>

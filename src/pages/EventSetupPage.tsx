@@ -4,6 +4,9 @@ import { useEventHost } from '../features/events/hooks/useEventHost'
 import { useUnits } from '../shared/hooks/useUnits'
 import { routesApi } from '../features/routes/api'
 import { Route } from '../features/routes/types'
+import { eventsApi } from '../features/events/api'
+import { groupsApi } from '../features/groups/api'
+import { GroupIcon } from '../features/events/components/GroupRaceCard'
 import { fetchClient } from '../shared/utils/fetchClient'
 import { C, F, screenPad } from '../shared/ds'
 import { hapticHeavy, hapticLight, hapticMedium } from '../shared/utils/haptics'
@@ -374,6 +377,7 @@ const ConfirmStep = ({
   route,
   targetTimeSeconds,
   prTimeSeconds,
+  groupLabel,
   useMetric,
   isStarting,
   error,
@@ -383,6 +387,7 @@ const ConfirmStep = ({
   route:             Route
   targetTimeSeconds: number | null
   prTimeSeconds:     number | null
+  groupLabel:        string | null
   useMetric:         boolean
   isStarting:        boolean
   error:             string | null
@@ -394,6 +399,7 @@ const ConfirmStep = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 1, borderRadius: 16, overflow: 'hidden', border: `1px solid ${C.hairline}` }}>
       <SummaryRow label="Route" value={route.name} />
       <SummaryRow label="Distance" value={formatDistance(route.totalDistance, useMetric)} />
+      {groupLabel && <SummaryRow label="Group race" value={groupLabel} highlight />}
       <SummaryRow label="Target time" value={targetTimeSeconds ? fmtTime(targetTimeSeconds) : '--'} highlight={!!targetTimeSeconds} />
       <SummaryRow label="Shared PR" value={prTimeSeconds ? fmtTime(prTimeSeconds) : '--'} highlight={!!prTimeSeconds} />
     </div>
@@ -429,7 +435,7 @@ const ConfirmStep = ({
           cursor:       isStarting ? 'not-allowed' : 'pointer',
         }}
       >
-        {isStarting ? 'Starting...' : 'Start Event'}
+        {isStarting ? 'Starting...' : groupLabel?.startsWith('With ') ? 'Join & Start Event' : 'Start Event'}
       </button>
     </div>
   </StepShell>
@@ -444,6 +450,64 @@ const SummaryRow = ({ label, value, highlight }: { label: string; value: string;
   </div>
 )
 
+// ── Group race toggle ──────────────────────────────────────
+const GroupToggle = ({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) => (
+  <button
+    onClick={() => {
+      hapticLight()
+      onChange(!on)
+    }}
+    role="switch"
+    aria-checked={on}
+    style={{
+      display:      'flex',
+      alignItems:   'center',
+      gap:          12,
+      width:        '100%',
+      padding:      '14px 16px',
+      borderRadius: 16,
+      border:       `1px solid ${on ? 'rgba(200,249,78,0.35)' : C.hairline}`,
+      background:   C.surface,
+      cursor:       'pointer',
+      textAlign:    'left',
+      transition:   'border-color .15s',
+    }}
+  >
+    <div style={{ width: 36, height: 36, borderRadius: 10, background: C.elevated, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      <GroupIcon color={on ? C.volt : C.textSecondary} />
+    </div>
+    <div style={{ flex: 1 }}>
+      <div style={{ fontFamily: F.ui, fontSize: 14, fontWeight: 600, color: C.textPrimary }}>
+        Group race
+      </div>
+      <div style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary, marginTop: 2, lineHeight: 1.45 }}>
+        Let other runners join with your event code so spectators can follow everyone at once.
+      </div>
+    </div>
+    <div style={{
+      width:        44,
+      height:       26,
+      borderRadius: 100,
+      background:   on ? C.volt : C.elevated,
+      border:       `1px solid ${on ? C.volt : C.hairline}`,
+      position:     'relative',
+      flexShrink:   0,
+      transition:   'background .15s',
+    }}>
+      <div style={{
+        position:     'absolute',
+        top:          2,
+        left:         on ? 20 : 2,
+        width:        20,
+        height:       20,
+        borderRadius: '50%',
+        background:   on ? C.base : C.textSecondary,
+        transition:   'left .15s',
+      }} />
+    </div>
+  </button>
+)
+
 // ── Main Page ──────────────────────────────────────────────
 type Step = 'setup' | 'target' | 'pr' | 'confirm'
 
@@ -451,7 +515,10 @@ export const EventSetupPage = () => {
   const navigate       = useNavigate()
   const [searchParams] = useSearchParams()
   const routeId        = searchParams.get('routeId')
-  const { startEvent, isStarting, error, activeEvent } = useEventHost()
+  // Joining someone else's group race - the code is any runner's event code in that group
+  const groupCode      = searchParams.get('groupCode')?.toUpperCase() ?? null
+  const isJoining      = !!groupCode
+  const { startEvent, joinGroup, isStarting, error, activeEvent } = useEventHost()
   const { useMetric }  = useUnits()
 
   const [route, setRoute]                       = useState<Route | null>(null)
@@ -461,26 +528,57 @@ export const EventSetupPage = () => {
   const [step, setStep]                         = useState<Step>('setup')
   const [targetTimeSeconds, setTargetTime]      = useState<number | null>(null)
   const [prTimeSeconds, setPrTime]              = useState<number | null>(null)
+  const [openToGroup, setOpenToGroup]           = useState(false)
+  const [groupHost, setGroupHost]               = useState<{ name: string; runnerCount: number } | null>(null)
 
   useEffect(() => {
+    const loadPrs = fetchClient<PersonalRecord[]>('/api/users/me/prs').catch(() => [])
+
+    if (groupCode) {
+      // Load the group's course via the code the runner was given
+      eventsApi.getByCode(groupCode)
+        .then(async (event) => {
+          if (!event.groupId) {
+            setLoadError("This runner hasn't opened their event to other runners.")
+            return
+          }
+          const [group, p] = await Promise.all([groupsApi.getById(event.groupId), loadPrs])
+          const host = group.runners.find((r) => r.isHost) ?? group.runners[0]
+          setRoute(event.route)
+          setPrs(p)
+          setGroupHost({ name: host?.runnerName ?? 'another runner', runnerCount: group.runners.length })
+        })
+        .catch(() => setLoadError('Event not found. Check the code and try again.'))
+        .finally(() => setIsLoading(false))
+      return
+    }
+
     if (!routeId) { navigate('/routes'); return }
     Promise.all([
       routesApi.getById(routeId),
-      fetchClient<PersonalRecord[]>('/api/users/me/prs').catch(() => []),
+      loadPrs,
     ]).then(([r, p]) => {
       setRoute(r)
       setPrs(p)
     }).catch(() => setLoadError('Route not found.'))
       .finally(() => setIsLoading(false))
-  }, [routeId, navigate])
+  }, [routeId, groupCode, navigate])
 
   useEffect(() => {
     if (activeEvent) navigate(`/events/${activeEvent.id}/host`)
   }, [activeEvent, navigate])
 
   const handleStart = () => {
-    if (routeId) startEvent(routeId, targetTimeSeconds ?? undefined, prTimeSeconds ?? undefined)
+    if (groupCode) {
+      joinGroup(groupCode, targetTimeSeconds ?? undefined, prTimeSeconds ?? undefined)
+    } else if (routeId) {
+      startEvent(routeId, targetTimeSeconds ?? undefined, prTimeSeconds ?? undefined, openToGroup)
+    }
   }
+
+  const groupLabel = isJoining
+    ? `With ${groupHost?.name ?? 'group'}`
+    : openToGroup ? 'Open to runners' : null
 
   if (isLoading) {
     return (
@@ -494,13 +592,13 @@ export const EventSetupPage = () => {
   if (loadError || !route) {
     return (
       <div style={centerStyle}>
-        <p style={{ fontFamily: F.ui, color: C.red, marginBottom: 16 }}>{loadError ?? 'Route not found.'}</p>
+        <p style={{ fontFamily: F.ui, color: C.red, marginBottom: 16, textAlign: 'center', padding: `0 ${screenPad}px` }}>{loadError ?? 'Route not found.'}</p>
         <button onClick={() => {
             hapticLight()
-            navigate('/routes')
+            navigate(isJoining ? '/groups/join' : '/routes')
         }}
         style={{ padding: '10px 20px', borderRadius: 10, border: `1px solid ${C.hairline}`, background: C.elevated, color: C.textSecondary, fontFamily: F.ui, cursor: 'pointer' }}>
-          Back to Routes
+          {isJoining ? 'Try another code' : 'Back to Routes'}
         </button>
       </div>
     )
@@ -536,6 +634,7 @@ export const EventSetupPage = () => {
         route={route}
         targetTimeSeconds={targetTimeSeconds}
         prTimeSeconds={prTimeSeconds}
+        groupLabel={groupLabel}
         useMetric={useMetric}
         isStarting={isStarting}
         error={error}
@@ -554,7 +653,7 @@ export const EventSetupPage = () => {
         <button
           onClick={() => {
             hapticMedium()
-            navigate(`/routes/${routeId}`)
+            navigate(isJoining ? '/groups/join' : `/routes/${routeId}`)
           }}
           style={{ background: 'none', border: 'none', color: C.textSecondary, cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
         >
@@ -563,14 +662,14 @@ export const EventSetupPage = () => {
           </svg>
         </button>
         <h1 style={{ fontFamily: F.display, fontSize: 22, fontWeight: 700, letterSpacing: '-.01em', color: C.textPrimary, margin: 0 }}>
-          Start Event
+          {isJoining ? 'Join Group Race' : 'Start Event'}
         </h1>
       </div>
 
       {/* Route summary card */}
       <div style={{ padding: '16px 18px', background: C.surface, borderRadius: 16, border: `1px solid ${C.hairline}`, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: 0 }}>
-          Selected Route
+          {isJoining ? 'Group race course' : 'Selected Route'}
         </p>
         <p style={{ fontFamily: F.display, fontSize: 20, fontWeight: 700, color: C.textPrimary, margin: 0 }}>
           {route.name}
@@ -578,12 +677,21 @@ export const EventSetupPage = () => {
         <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: 0 }}>
           {formatDistance(route.totalDistance, useMetric)} · {route.waypoints.length} waypoints
         </p>
+        {isJoining && groupHost && (
+          <p style={{ fontFamily: F.ui, fontSize: 13, color: C.volt, margin: '4px 0 0', fontWeight: 600 }}>
+            Hosted by {groupHost.name} · {groupHost.runnerCount} {groupHost.runnerCount === 1 ? 'runner' : 'runners'}
+          </p>
+        )}
       </div>
+
+      {!isJoining && <GroupToggle on={openToGroup} onChange={setOpenToGroup} />}
 
       {/* Info callout */}
       <div style={{ padding: '14px 16px', background: 'rgba(59,130,246,0.08)', borderRadius: 12, border: '1px solid rgba(59,130,246,0.2)' }}>
         <p style={{ fontFamily: F.ui, fontSize: 13, color: '#93c5fd', lineHeight: 1.6, margin: 0 }}>
-          Your event starts immediately so spectators can join. Your race clock won't start until you cross the start line.
+          {isJoining
+            ? "You'll get your own event code, and the course will be saved to your routes. Your race clock won't start until you cross the start line."
+            : "Your event starts immediately so spectators can join. Your race clock won't start until you cross the start line."}
         </p>
       </div>
 

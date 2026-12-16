@@ -18,6 +18,22 @@ export const C = {
   voltSoft:      'rgba(200,249,78,0.13)',
 } as const
 
+// Marker colours for runners in a group race, assigned in join order.
+// The host gets volt; the rest stay clear of the green/red start & finish pins.
+export const RUNNER_COLORS = [
+  '#C8F94E',
+  '#4ED8F9',
+  '#FFB627',
+  '#F96BD0',
+  '#A38BFF',
+  '#FF8F5C',
+  '#5CF2C0',
+  '#F2F4F7',
+] as const
+
+export const runnerColor = (index: number): string =>
+  RUNNER_COLORS[index % RUNNER_COLORS.length]
+
 export const F = {
   display: "'Space Grotesk', sans-serif",
   ui:      "'Manrope', sans-serif",

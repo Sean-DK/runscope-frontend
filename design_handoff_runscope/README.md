@@ -87,15 +87,15 @@ Screens with maps: Route detail (top, 300px), Route builder (full-screen), Spect
 ### 4. Route list
 - **Purpose:** Browse saved routes.
 - **Layout:** Title "My routes" (28px) + volt `+` button → search pill → list rows → tab bar.
-- **Row:** 50px route thumbnail (mini volt polyline on `#0C0E12`) + name + "10.2 km · 142 m gain" + right-aligned date. Bottom hairline between rows.
+- **Row:** 50px route thumbnail (mini volt polyline on `#0C0E12`) + name + "10.2 km" + right-aligned date. Bottom hairline between rows.
 
 ### 5. Route detail
 - **Purpose:** Review a route, then start a race.
-- **Layout:** Top map (300px, full route, floating back + share buttons) → name + "Mixed surface · Moderate" + star button → 3-cell stat strip (10.2 KM / 142 M GAIN / 58 EST MIN, dividers between) → "Elevation" mini area chart (64px) → bottom: volt "Start race" (play) + row of "Edit route" / "Share link" secondary buttons.
+- **Layout:** Top map (300px, full route, floating back + share buttons) → name + "Mixed surface · Moderate" + star button → 2-cell stat strip (10.2 KM / 58 EST MIN, divider between) → bottom: volt "Start race" (play) + row of "Edit route" / "Share link" secondary buttons.
 
 ### 6. Route builder
 - **Purpose:** Draw a route on a map with a slide-in drawer.
-- **Layout:** Full-screen map with numbered waypoint pins (1,2,3) and a dashed segment to the next point + a volt cursor dot. Floating top: back button + name field ("New route" with blinking caret). Floating right: locate + undo buttons. **Left drawer** (~280px, `rgba(10,11,13,.94)` + blur, right border + shadow) over the map: "Building route" + close → distance card ("6.8 km", "≈ 39 min · 3 waypoints") → waypoint list (Start, Bridge crossing, Turnaround, + Add point) with connectors → "Out & back" (on) / "Avoid hills" (off) toggles → volt "Save route".
+- **Layout:** Full-screen map with numbered waypoint pins (1,2,3) and a dashed segment to the next point + a volt cursor dot. Floating top: back button + name field ("New route" with blinking caret). Floating right: locate + undo buttons. **Left drawer** (~280px, `rgba(10,11,13,.94)` + blur, right border + shadow) over the map: "Building route" + close → distance card ("6.8 km", "≈ 39 min · 3 waypoints") → waypoint list (Start, Bridge crossing, Turnaround, + Add point) with connectors → "Out & back" (on) toggle → volt "Save route".
 - **Toggle:** 44×26 pill; on = volt track + dark knob, off = `#2A2E36` track + light knob.
 
 ### 7. Event host - Live (minimal)
@@ -120,7 +120,7 @@ Screens with maps: Route detail (top, 300px), Route builder (full-screen), Spect
 
 ### 12. Past event detail
 - **Purpose:** Completed-race recap.
-- **Layout:** Top map (268px, full route, volt finish marker) → name + "PR" tag + "April 14, 2026 · 14 spectators" → finish-time card (50px "1:52:30" + "Personal best by 1:14") → 3 stat cells (21.1 KM / 5:19 PACE / 186 M GAIN) → "Splits" list (5k/10k/15k/20k with bars) → volt "Share recap".
+- **Layout:** Top map (268px, full route, volt finish marker) → name + "PR" tag + "April 14, 2026 · 14 spectators" → finish-time card (50px "1:52:30" + "Personal best by 1:14") → 2 stat cells (21.1 KM / 5:19 PACE) → "Splits" list (5k/10k/15k/20k with bars) → volt "Share recap".
 
 ---
 
@@ -134,7 +134,7 @@ Screens with maps: Route detail (top, 300px), Route builder (full-screen), Spect
 
 ## State Management
 - **Auth:** signed-in vs signed-out (switches Home variant).
-- **Routes:** list, selected route (geometry, distance, elevation, surface, difficulty), builder draft (waypoints[], outAndBack, avoidHills, computed distance/time).
+- **Routes:** list, selected route (geometry, distance, surface, difficulty), builder draft (waypoints[], outAndBack, computed distance/time).
 - **Live event (host):** eventId, code, status (`live`|`paused`|`ended`), startedAt → elapsed, runner position, distance, pace, spectatorCount.
 - **Spectator session:** joined code, live runner telemetry (position, distance, pace, elapsed, hr, progress, ETA), lastUpdated.
 - **Past events:** list (grouped by month) + detail (finish time, splits[], stats, spectatorCount, isPR).

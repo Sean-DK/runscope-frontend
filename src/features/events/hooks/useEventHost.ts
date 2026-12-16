@@ -4,6 +4,8 @@ import { locationService } from '../services/locationService.ts'
 import { useGeofence } from './useGeofence'
 import { useOfflineBuffer } from './useOfflineBuffer'
 import { eventsApi } from '../api'
+import { groupsApi } from '../../groups/api'
+import { apiErrorMessage } from '../../../shared/utils/fetchClient'
 import { CancelReason, EventLocation } from '../types'
 import { getOrderedRouteCoordinates, projectDistanceAlongRoute } from '../../routes/utils/routeGeometry'
 import { Capacitor } from '@capacitor/core'
@@ -161,8 +163,15 @@ export const useEventHost = () => {
 
     if (navigator.onLine) {
       try {
-        await eventsApi.pushLocation(activeEvent.id, location)
-        offlineBuffer.flushBuffer()
+        // Send anything buffered while offline first. The server ignores points
+        // older than the newest one it has, so pushing this one first would
+        // cause every buffered point to be thrown away.
+        const caughtUp = await offlineBuffer.flushBuffer()
+        if (caughtUp) {
+          await eventsApi.pushLocation(activeEvent.id, location)
+        } else {
+          await offlineBuffer.bufferLocation(location)
+        }
       } catch {
         await offlineBuffer.bufferLocation(location)
       }
@@ -200,40 +209,77 @@ export const useEventHost = () => {
     }
   }, [store, handlePosition])
 
-  const startEvent = useCallback(async (routeId: string, targetTimeSeconds?: number, prTimeSeconds?: number) => {
+  const startEvent = useCallback(async (
+    routeId: string,
+    targetTimeSeconds?: number,
+    prTimeSeconds?: number,
+    openToGroup = false,
+  ) => {
     store.setStarting(true)
     store.setError(null)
     try {
-      const event = await eventsApi.create(routeId, targetTimeSeconds, prTimeSeconds)
+      const event = await eventsApi.create(routeId, targetTimeSeconds, prTimeSeconds, openToGroup)
       store.setActiveEvent(event)
       resetDistanceTracking()
       locationService.start(handlePosition)
-    } catch {
-      store.setError('Failed to start event. Please try again.')
+    } catch (err) {
+      store.setError(apiErrorMessage(err, 'Failed to start event. Please try again.'))
     } finally {
       store.setStarting(false)
     }
   }, [store, handlePosition])
 
-  const endEvent = useCallback(async () => {
+  // Join someone else's group race - creates our own event on their course
+  const joinGroup = useCallback(async (eventCode: string, targetTimeSeconds?: number, prTimeSeconds?: number) => {
+    store.setStarting(true)
+    store.setError(null)
+    try {
+      const event = await groupsApi.join(eventCode, targetTimeSeconds, prTimeSeconds)
+      store.setActiveEvent(event)
+      resetDistanceTracking()
+      locationService.start(handlePosition)
+    } catch (err) {
+      store.setError(apiErrorMessage(err, 'Failed to join the group race. Please try again.'))
+    } finally {
+      store.setStarting(false)
+    }
+  }, [store, handlePosition])
+
+  // Turn the current solo event into a group race other runners can join
+  const openGroup = useCallback(async (): Promise<boolean> => {
     const { activeEvent } = store
-    if (!activeEvent) return
+    if (!activeEvent) return false
+    try {
+      const { groupId } = await eventsApi.openGroup(activeEvent.id)
+      store.setGroupId(groupId)
+      return true
+    } catch {
+      store.setError('Failed to open your event to other runners. Please try again.')
+      return false
+    }
+  }, [store])
+
+  const endEvent = useCallback(async (): Promise<boolean> => {
+    const { activeEvent } = store
+    if (!activeEvent) return false
     store.setEnding(true)
     try {
       const endedAt = new Date().toISOString()
       await eventsApi.updateStatus(activeEvent.id, 'Ended', { endedAt })
       locationService.stop()
       store.clearActiveEvent()
+      return true
     } catch {
       store.setError('Failed to end event. Please try again.')
+      return false
     } finally {
       store.setEnding(false)
     }
   }, [store])
 
-  const cancelEvent = useCallback(async (reason: CancelReason) => {
+  const cancelEvent = useCallback(async (reason: CancelReason): Promise<boolean> => {
     const { activeEvent } = store
-    if (!activeEvent) return
+    if (!activeEvent) return false
     store.setEnding(true)
     try {
       const endedAt = new Date().toISOString()
@@ -241,8 +287,10 @@ export const useEventHost = () => {
       store.setCancelReason(reason)
       locationService.stop()
       store.clearActiveEvent()
+      return true
     } catch {
       store.setError('Failed to cancel event. Please try again.')
+      return false
     } finally {
       store.setEnding(false)
     }
@@ -258,6 +306,8 @@ export const useEventHost = () => {
     elapsedSeconds:         store.elapsedSeconds,
     rehydrateActiveEvent,
     startEvent,
+    joinGroup,
+    openGroup,
     endEvent,
     cancelEvent,
     manualStartEvent,

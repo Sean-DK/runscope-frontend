@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
+import { HubConnection } from '@microsoft/signalr'
 import { useSpectatorStore } from '../store/spectatorStore'
-import { EventLocation, RaceEvent } from '../../events/types'
+import { EventLocation } from '../../events/types'
 import { getOrderedRouteCoordinates } from '../../routes/utils/routeGeometry'
+import { spectatorApi } from '../api'
+import {
+  buildSpectatorConnection,
+  GroupOpenedMessage,
+  LocationUpdateMessage,
+  SIGNALR_HUB_URL,
+  StatusUpdateMessage,
+  toEventLocation,
+} from '../utils/hubConnection'
 
 const IS_DEV = import.meta.env.DEV
-const SIGNALR_HUB_URL = import.meta.env.VITE_SIGNALR_HUB_URL as string | undefined
-const DEBOUNCE_MS = 2000
+export const DEBOUNCE_MS = 2000
 
 export const useSpectatorSignalR = (eventId: string | null) => {
   const store = useSpectatorStore()
   const connectionRef = useRef<HubConnection | null>(null)
+  const stoppedRef    = useRef(false)
   const dummyIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Debounce buffer — holds the most recent LocationUpdate received
@@ -106,60 +115,77 @@ export const useSpectatorSignalR = (eventId: string | null) => {
       return
     }
 
+    stoppedRef.current = false
+
     try {
       store.setConnectionStatus('Connecting')
 
-      const connection = new HubConnectionBuilder()
-        .withUrl(`${SIGNALR_HUB_URL}/hubs/spectator`)
-        .withAutomaticReconnect()
-        .configureLogging(LogLevel.Warning)
-        .build()
+      const connection = buildSpectatorConnection()
+      connectionRef.current = connection
 
       // Buffer incoming updates instead of applying them immediately —
       // the debounce loop applies only the latest one every 2 seconds.
       // This smooths out near-simultaneous/out-of-order deliveries and
       // gives the racer marker time to animate smoothly between points.
-      connection.on('LocationUpdate', (location: EventLocation) => {
-        bufferLocationUpdate(location)
+      connection.on('LocationUpdate', (message: LocationUpdateMessage) => {
+        if (message.eventId && message.eventId !== eventId) return
+        bufferLocationUpdate(toEventLocation(message))
       })
 
-      connection.on('StatusUpdate', (update: {
-        status: string
-        cancelReason: string | null
-        startedAt: string | null
-        finishedAt: string | null
-        endedAt: string | null
-      }) => {
+      connection.on('StatusUpdate', (update: StatusUpdateMessage) => {
+        if (update.eventId && update.eventId !== eventId) return
         const { event } = useSpectatorStore.getState()
         if (!event) return
 
         useSpectatorStore.getState().setEvent({
             ...event,
-            status: update.status as RaceEvent['status'],
-            cancelReason: update.cancelReason as RaceEvent['cancelReason'],
+            status: update.status,
+            cancelReason: update.cancelReason ?? undefined,
             startedAt: update.startedAt,
             finishedAt: update.finishedAt,
             endedAt: update.endedAt,
         })
       })
 
+      // The runner opened their event to others - the page switches to the group view
+      connection.on('GroupOpened', (message: GroupOpenedMessage) => {
+        const { event } = useSpectatorStore.getState()
+        if (!event) return
+        useSpectatorStore.getState().setEvent({ ...event, groupId: message.groupId })
+      })
+
       connection.onreconnecting(() => store.setConnectionStatus('Reconnecting'))
-      connection.onreconnected(() => store.setConnectionStatus('Connected'))
+      connection.onreconnected(async () => {
+        // A reconnect gets a brand new connection ID that isn't in any SignalR
+        // group yet, so rejoin - then catch up on anything missed while offline
+        try {
+          await connection.invoke('JoinEvent', eventId)
+          store.setConnectionStatus('Connected')
+          const latest = await spectatorApi.getEventById(eventId)
+          useSpectatorStore.getState().setEvent(latest)
+          if (latest.lastLocation) bufferLocationUpdate(latest.lastLocation)
+        } catch {
+          // Still connected even if the catch-up fetch failed
+        }
+      })
       connection.onclose(() => store.setConnectionStatus('Disconnected'))
 
       await connection.start()
       await connection.invoke('JoinEvent', eventId)
+      if (stoppedRef.current) return
 
       store.setConnectionStatus('Connected')
       startDebounceLoop()
-      connectionRef.current = connection
     } catch {
+      // Ignore failures caused by leaving the page mid-connect
+      if (stoppedRef.current) return
       store.setConnectionStatus('Disconnected')
       store.setError('Could not connect to the event. Please refresh to try again.')
     }
   }, [store, startDummy, startDebounceLoop, bufferLocationUpdate])
 
   const disconnect = useCallback(async () => {
+    stoppedRef.current = true
     stopDummy()
     stopDebounceLoop()
     if (connectionRef.current) {

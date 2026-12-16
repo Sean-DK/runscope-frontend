@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import { EventCodeDisplay } from './EventCodeDisplay'
 import { CancelEventModal } from './CancelEventModal'
+import { GroupRaceCard } from './GroupRaceCard'
 import { ConfirmModal } from '../../../shared/components/ConfirmModal'
 import { useEventHost } from '../hooks/useEventHost'
 import { useUnits } from '../../../shared/hooks/useUnits'
@@ -62,10 +63,12 @@ export const EventHostScreen = () => {
     endEvent,
     cancelEvent,
     manualStartEvent,
+    openGroup,
   } = useEventHost()
 
   const [showCancelModal, setShowCancelModal]         = useState(false)
   const [showManualStartConfirm, setShowManualStartConfirm] = useState(false)
+  const [showOpenGroupConfirm, setShowOpenGroupConfirm] = useState(false)
   const [displaySeconds, setDisplaySeconds]           = useState(0)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -73,6 +76,8 @@ export const EventHostScreen = () => {
 
   useEffect(() => {
     if (activeEvent?.status === 'Active') {
+      // Show the current time straight away rather than 00:00 for the first second
+      setDisplaySeconds(elapsedSeconds() ?? 0)
       timerRef.current = setInterval(() => {
         setDisplaySeconds(elapsedSeconds() ?? 0)
       }, 1000)
@@ -85,15 +90,22 @@ export const EventHostScreen = () => {
     return () => { if (timerRef.current) clearInterval(timerRef.current) }
   }, [activeEvent?.status, elapsedSeconds])
 
+  // Only leave the screen if the server accepted it - otherwise stay put
+  // so the error is visible and the runner can try again
   const handleCancel = async (reason: CancelReason) => {
-    await cancelEvent(reason)
+    const ok = await cancelEvent(reason)
     setShowCancelModal(false)
-    navigate('/')
+    if (ok) navigate('/')
   }
 
   const handleEnd = async () => {
-    await endEvent()
-    navigate('/')
+    const ok = await endEvent()
+    if (ok) navigate('/')
+  }
+
+  const handleOpenGroup = async () => {
+    setShowOpenGroupConfirm(false)
+    await openGroup()
   }
 
   const handleManualStart = async () => {
@@ -242,6 +254,14 @@ export const EventHostScreen = () => {
         />
       </div>
 
+      {/* Group race - who's in it, or an offer to open the event up */}
+      <GroupRaceCard
+        eventId={activeEvent.id}
+        groupId={activeEvent.groupId}
+        canOpen={canCancel}
+        onOpen={() => setShowOpenGroupConfirm(true)}
+      />
+
       {/* Stat cards - only while active */}
       {isActive && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, width: '100%' }}>
@@ -349,6 +369,16 @@ export const EventHostScreen = () => {
           confirmLabel="Start now"
           onConfirm={handleManualStart}
           onCancel={() => setShowManualStartConfirm(false)}
+        />
+      )}
+
+      {showOpenGroupConfirm && (
+        <ConfirmModal
+          title="Make it a group race?"
+          message="Other runners can join using your event code and race the same course alongside you. Spectators will see everyone on one map."
+          confirmLabel="Open to runners"
+          onConfirm={handleOpenGroup}
+          onCancel={() => setShowOpenGroupConfirm(false)}
         />
       )}
     </div>
