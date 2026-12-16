@@ -308,7 +308,7 @@ export const DemoPage = () => {
         )}
       </div>
 
-      <SpectatorStats useMetric={useMetric} />
+      <SpectatorStats useMetric={useMetric} replayable={false} />
     </div>
   )
 }

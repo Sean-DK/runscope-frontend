@@ -4,6 +4,7 @@ import { useSpectatorStore } from '../store/spectatorStore'
 import { EventLocation } from '../../events/types'
 import { getOrderedRouteCoordinates } from '../../routes/utils/routeGeometry'
 import { spectatorApi } from '../api'
+import { eventsApi } from '../../events/api'
 import {
   buildSpectatorConnection,
   GroupOpenedMessage,
@@ -129,7 +130,10 @@ export const useSpectatorSignalR = (eventId: string | null) => {
       // gives the racer marker time to animate smoothly between points.
       connection.on('LocationUpdate', (message: LocationUpdateMessage) => {
         if (message.eventId && message.eventId !== eventId) return
-        bufferLocationUpdate(toEventLocation(message))
+        const location = toEventLocation(message)
+        bufferLocationUpdate(location)
+        // Splits want every point, not just the one the debounce keeps
+        useSpectatorStore.getState().appendHistory(location)
       })
 
       connection.on('StatusUpdate', (update: StatusUpdateMessage) => {
@@ -164,6 +168,7 @@ export const useSpectatorSignalR = (eventId: string | null) => {
           const latest = await spectatorApi.getEventById(eventId)
           useSpectatorStore.getState().setEvent(latest)
           if (latest.lastLocation) bufferLocationUpdate(latest.lastLocation)
+          useSpectatorStore.getState().setHistory(await eventsApi.getLocations(eventId))
         } catch {
           // Still connected even if the catch-up fetch failed
         }

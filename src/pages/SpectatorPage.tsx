@@ -4,6 +4,7 @@ import { useSpectatorStore } from '../features/spectator/store/spectatorStore'
 import { useSpectatorSignalR } from '../features/spectator/hooks/useSpectatorSignalR'
 import { SpectatorMap } from '../features/spectator/components/SpectatorMap'
 import { spectatorApi } from '../features/spectator/api'
+import { eventsApi } from '../features/events/api'
 import { C, F } from '../shared/ds'
 import { SpectatorStats } from '../features/spectator/components/SpectatorStats'
 import { SpectatorTopBar, badgeForStatus } from '../features/spectator/components/SpectatorTopBar'
@@ -21,7 +22,7 @@ export const SpectatorPage = () => {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const navigate  = useNavigate()
-  const { event, error, setEvent, setError, clearSpectator, connectionStatus, applyLocationUpdate, setConnectionStatus } = useSpectatorStore()
+  const { event, error, setEvent, setError, setHistory, clearSpectator, connectionStatus, applyLocationUpdate, setConnectionStatus } = useSpectatorStore()
   const useMetric = searchParams.get('units') === 'kilometers'
   const devSimulationRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -46,6 +47,11 @@ export const SpectatorPage = () => {
         if (e.lastLocation) {
           applyLocationUpdate(e.lastLocation)
         }
+
+        // The full track so far, for splits - live points keep extending it
+        eventsApi.getLocations(e.id)
+          .then(setHistory)
+          .catch(() => { /* splits just build up from live points instead */ })
       })
       .catch(() => {
         if (import.meta.env.DEV) {

@@ -1,8 +1,10 @@
 import { C, F, screenPad } from '../../../shared/ds'
-import { CANCEL_REASONS, RaceEvent } from '../../events/types'
+import { CANCEL_REASONS, EventLocation, RaceEvent } from '../../events/types'
 import { ConnectionStatus, SpectatorStats } from '../types'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { hapticLight } from '../../../shared/utils/haptics'
+import { computeSplits, splitUnitMeters } from '../utils/splits'
+import { SplitsList } from './SplitsList'
 
 const MILE = 1609.344
 const KM   = 1000
@@ -37,13 +39,6 @@ const fmtETA = (ts: string | null): string => {
   return new Date(ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
 }
 
-const getElapsedSeconds = (startedAt: string | null, finishedAt: string | null): number | null => {
-  if (!startedAt) return null
-  const start = new Date(startedAt).getTime()
-  const end = finishedAt ? new Date(finishedAt).getTime() : Date.now()
-  return Math.floor((end - start) / 1000)
-}
-
 interface StatsDrawerProps {
   event:            RaceEvent
   stats:            SpectatorStats
@@ -53,6 +48,11 @@ interface StatsDrawerProps {
   useMetric:        boolean
   runnerName?:      string            // group races - personalises the copy
   header?:          React.ReactNode   // group races - runner switcher above the card
+  controls?:        React.ReactNode   // replays - playback controls at the very top
+  history?:         EventLocation[]   // the runner's track so far - enables splits
+  nowMs?:           number            // replays - the moment being shown, instead of the real clock
+  onReplay?:        () => void        // shows a "Watch replay" button once the race is over
+  footerText?:      string
 }
 
 export const StatsDrawer = ({
@@ -64,10 +64,12 @@ export const StatsDrawer = ({
   useMetric,
   runnerName,
   header,
+  controls,
+  history,
+  nowMs,
+  onReplay,
+  footerText,
 }: StatsDrawerProps) => {
-  const [liveElapsed, setLiveElapsed] = useState<number | null>(null)
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
   const rawIsFinished = event.status === 'Finished' || event.status === 'Ended'
 
   // Delay flipping to the "finished" summary card by a moment after
@@ -96,28 +98,29 @@ export const StatsDrawer = ({
     }
   }, [rawIsFinished])
 
+  // Ticks once a second while the race clock is running. Replays drive
+  // the clock themselves through `nowMs` instead.
+  const [tickNow, setTickNow] = useState(() => Date.now())
+  const stopAt  = event.finishedAt ?? event.endedAt ?? null
+  const ticking = nowMs === undefined && !!event.startedAt && !stopAt
+
   useEffect(() => {
-    if (timerRef.current) clearInterval(timerRef.current)
+    if (!ticking) return
+    setTickNow(Date.now())
+    const timer = setInterval(() => setTickNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [ticking])
 
-    if (!event.startedAt) {
-      setLiveElapsed(null)
-      return
-    }
+  const now = nowMs ?? tickNow
+  const liveElapsed = event.startedAt
+    ? Math.max(0, Math.floor(((stopAt ? Date.parse(stopAt) : now) - Date.parse(event.startedAt)) / 1000))
+    : null
 
-    const stopAt = event.finishedAt ?? event.endedAt ?? null
-
-    setLiveElapsed(getElapsedSeconds(event.startedAt, stopAt))
-
-    if (!stopAt) {
-      timerRef.current = setInterval(() => {
-        setLiveElapsed(getElapsedSeconds(event.startedAt!, null))
-      }, 1000)
-    }
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current)
-    }
-  }, [event.startedAt, event.finishedAt, event.endedAt])
+  const unitMeters = splitUnitMeters(useMetric)
+  const splits = useMemo(
+    () => history ? computeSplits(history, event, unitMeters, now, nowMs) : null,
+    [history, event, unitMeters, now, nowMs],
+  )
 
   const isPending   = event.status === 'Pending'
   const isCancelled = event.status === 'Cancelled'
@@ -137,6 +140,13 @@ export const StatsDrawer = ({
   const targetFinish   = fmtElapsed(event.targetTimeSeconds)
   const prFinish       = fmtElapsed(event.prTimeSeconds)
   const eta            = fmtETA(stats.estimatedFinishTimestamp)
+
+  // Live: stat cards + splits when expanded. Over: the summary card, with
+  // splits still a tap away if there are any.
+  const showStatGrid = !isCancelled && !isFinished
+  const showSplits   = !!splits && !isPending && (showStatGrid || splits.length > 0)
+  const canExpand    = showStatGrid || showSplits
+  const canReplay    = !!onReplay && !!event.startedAt
 
   const cancelReasonLabel = event.cancelReason
     ? CANCEL_REASONS.find(r => r.value === event.cancelReason)?.label ?? event.cancelReason
@@ -179,8 +189,10 @@ export const StatsDrawer = ({
         >
           {/* Handle pill */}
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
-            {(!isCancelled  && !isFinished) && (<div style={{ width: 36, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.2)' }} />)}
+            {canExpand && (<div style={{ width: 36, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.2)' }} />)}
           </div>
+
+          {controls}
 
           {header}
 
@@ -233,6 +245,8 @@ export const StatsDrawer = ({
                   </p>
                 </div>
               </div>
+
+              {canReplay && <ReplayButton onClick={onReplay!} />}
             </div>
           ) : isFinished ? (
             <div style={{ margin: '0 16px 12px', padding: '18px 20px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
@@ -281,6 +295,8 @@ export const StatsDrawer = ({
                   </p>
                 </div>
               </div>
+
+              {canReplay && <ReplayButton onClick={onReplay!} />}
             </div>
           ) : isPending ? (
             <div style={{ margin: '0 16px 12px', padding: '18px 20px', textAlign: 'center' }}>
@@ -336,36 +352,47 @@ export const StatsDrawer = ({
             )
           )}
 
-          {/* Collapsible stat cards - hidden when cancelled or finished */}
-          {(!isCancelled && !isFinished) && (
+          {/* Collapsible stat cards + splits */}
+          {canExpand && (
             <div style={{
-              maxHeight:  drawerOpen ? '400px' : '0px',
-              overflow:   'hidden',
+              maxHeight:  drawerOpen ? 'min(560px, calc(100dvh - 300px))' : '0px',
+              overflowY:  drawerOpen ? 'auto' : 'hidden',
               transition: 'max-height 0.35s cubic-bezier(.4,0,.2,1)',
             }}>
-              <div style={{
-                display:             'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap:                 10,
-                padding:             `16px ${screenPad}px`,
-              }}>
-                {statCells.map(({ label, value, highlight }) => (
-                  <StatCard key={label} label={label} value={value} highlight={!!highlight} />
-                ))}
-              </div>
+              {showStatGrid && (
+                <div style={{
+                  display:             'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap:                 10,
+                  padding:             `16px ${screenPad}px`,
+                }}>
+                  {statCells.map(({ label, value, highlight }) => (
+                    <StatCard key={label} label={label} value={value} highlight={!!highlight} />
+                  ))}
+                </div>
+              )}
+
+              {showSplits && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ padding: `${showStatGrid ? 0 : 4}px ${screenPad}px 16px`, cursor: 'default' }}
+                >
+                  <SplitsList splits={splits!} useMetric={useMetric} unitMeters={unitMeters} />
+                </div>
+              )}
             </div>
           )}
 
           {/* Footer */}
           <div style={{ padding: `0 ${screenPad}px 8px`, textAlign: 'center' }}>
             <p style={{ fontFamily: F.ui, fontSize: 11, color: C.textTertiary, margin: 0 }}>
-              {isCancelled || isFinished
+              {footerText ?? (isCancelled || isFinished
                 ? 'This event has ended'
                 : connectionStatus === 'Connected'
                 ? 'Auto-refresh · Updates in real time'
                 : connectionStatus === 'Reconnecting'
                 ? 'Reconnecting...'
-                : 'Connection lost'}
+                : 'Connection lost')}
             </p>
           </div>
         </div>
@@ -396,4 +423,35 @@ const StatCard = ({ label, value, highlight }: { label: string; value: string; h
       {value}
     </p>
   </div>
+)
+const ReplayButton = ({ onClick }: { onClick: () => void }) => (
+  <button
+    onClick={(e) => {
+      e.stopPropagation()
+      hapticLight()
+      onClick()
+    }}
+    style={{
+      width:          '100%',
+      marginTop:      12,
+      padding:        '12px',
+      borderRadius:   12,
+      border:         `1px solid ${C.hairline}`,
+      background:     C.elevated,
+      color:          C.textPrimary,
+      fontFamily:     F.ui,
+      fontSize:       14,
+      fontWeight:     700,
+      cursor:         'pointer',
+      display:        'flex',
+      alignItems:     'center',
+      justifyContent: 'center',
+      gap:            8,
+    }}
+  >
+    <svg width="14" height="14" viewBox="0 0 24 24" fill={C.volt}>
+      <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" />
+    </svg>
+    Watch replay
+  </button>
 )

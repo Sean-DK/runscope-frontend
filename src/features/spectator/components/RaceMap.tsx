@@ -34,6 +34,7 @@ interface RaceMapProps {
   trimTraversed?:   boolean            // single-runner view: only draw the route still ahead
   followLabel?:     string
   onSelectRunner?:  (id: string) => void
+  followDurationMs?: number            // replays - a steady pan matched to the playback frame rate
 }
 
 const getRouteBounds = (
@@ -95,11 +96,13 @@ export const RaceMap = ({
   trimTraversed = false,
   followLabel = 'Follow Racer',
   onSelectRunner,
+  followDurationMs,
 }: RaceMapProps) => {
   const mapRef = useRef<MapRef>(null)
   const hasInitiallyFollowed = useRef(false)
   const maxTraversedIndexRef = useRef(0)
   const traversedForIdRef    = useRef<string | null>(null)
+  const lastDistanceRef      = useRef(0)
 
   const allCoords = useMemo(() => getOrderedRouteCoordinates(route), [route])
 
@@ -118,11 +121,14 @@ export const RaceMap = ({
 
   const bottomPadding = (drawerOpen ? 510 : 220) + extraBottomPad
 
-  // Progress floor belongs to one runner - start over when that changes
-  if (traversedForIdRef.current !== selectedId) {
+  // Progress floor belongs to one runner - start over when that changes,
+  // or when they go backwards (only possible when scrubbing a replay)
+  const selectedDistance = selected?.distanceFromStart ?? 0
+  if (traversedForIdRef.current !== selectedId || selectedDistance < lastDistanceRef.current) {
     traversedForIdRef.current  = selectedId
     maxTraversedIndexRef.current = 0
   }
+  lastDistanceRef.current = selectedDistance
 
   let traversed: [number, number][] = []
   let remaining: [number, number][] = allCoords
@@ -165,14 +171,20 @@ export const RaceMap = ({
   useEffect(() => {
     if (mapMode !== 'follow' || followLng === undefined || followLat === undefined || !mapRef.current) return
 
+    // Never pad more than the map can take (short screens with the drawer open)
+    const mapHeight = mapRef.current.getContainer().clientHeight
+    const bottom    = Math.max(0, Math.min(bottomPadding, mapHeight - 160))
+    const steady    = followDurationMs !== undefined && hasInitiallyFollowed.current
+
     mapRef.current.easeTo({
       center:   [followLng, followLat],
       zoom:     hasInitiallyFollowed.current ? mapRef.current.getZoom() : 15,
-      duration: 800,
-      padding:  { top: 0, bottom: bottomPadding, left: 0, right: 0 },
+      duration: steady ? followDurationMs : 800,
+      easing:   steady ? (t: number) => t : undefined,
+      padding:  { top: 0, bottom, left: 0, right: 0 },
     })
     hasInitiallyFollowed.current = true
-  }, [followLng, followLat, mapMode, bottomPadding])
+  }, [followLng, followLat, mapMode, bottomPadding, followDurationMs])
 
   useEffect(() => {
     if (mapMode !== 'overview') return

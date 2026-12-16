@@ -33,6 +33,11 @@ export const eventsApi = {
     return fetchClient<RaceEvent>(`/api/events/code/${code}`)
   },
 
+  // Every GPS point the runner sent, oldest first - used for splits and replays
+  getLocations: async (id: string): Promise<EventLocation[]> => {
+    return fetchClient<EventLocation[]>(`/api/events/${id}/locations`)
+  },
+
   getPast: async (): Promise<RaceEvent[]> => {
     return fetchClient<RaceEvent[]>('/api/events/past')
   },

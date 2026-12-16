@@ -7,6 +7,7 @@ import { StatsDrawer } from '../features/spectator/components/StatsDrawer'
 import { SpectatorTopBar, badgeForGroup } from '../features/spectator/components/SpectatorTopBar'
 import { RunnerSwitcher, RUNNER_SWITCHER_HEIGHT } from '../features/spectator/components/RunnerSwitcher'
 import { groupsApi } from '../features/groups/api'
+import { eventsApi } from '../features/events/api'
 import { RaceGroup } from '../features/groups/types'
 import { getOrderedRouteCoordinates } from '../features/routes/utils/routeGeometry'
 import { haversineDistance } from '../features/events/hooks/useGeolocation'
@@ -28,6 +29,7 @@ export const GroupSpectatorPage = () => {
     drawerOpen,
     error,
     setGroup,
+    setRunnerHistory,
     selectRunner,
     setMapMode,
     setDrawerOpen,
@@ -37,6 +39,20 @@ export const GroupSpectatorPage = () => {
   } = useGroupSpectatorStore()
 
   useGroupSpectatorSignalR(route ? id ?? null : null)
+
+  // Load each runner's track so far (for splits), including anyone who joins later
+  const historyRequestsRef = useRef(new Set<string>())
+  useEffect(() => {
+    runners
+      .filter((r) => !r.historyLoaded && !historyRequestsRef.current.has(r.eventId))
+      .forEach((runner) => {
+        historyRequestsRef.current.add(runner.eventId)
+        eventsApi.getLocations(runner.eventId)
+          .catch(() => []) // splits just build up from live points instead
+          .then((history) => setRunnerHistory(runner.eventId, history))
+          .finally(() => historyRequestsRef.current.delete(runner.eventId))
+      })
+  }, [runners])
 
   useEffect(() => {
     if (!id) { navigate('/join'); return }
@@ -126,6 +142,10 @@ export const GroupSpectatorPage = () => {
         onToggleDrawer={() => setDrawerOpen(!drawerOpen)}
         useMetric={useMetric}
         runnerName={selected.runnerName}
+        history={selected.history}
+        onReplay={() => navigate(
+          `/groups/${id}/replay?units=${useMetric ? 'kilometers' : 'miles'}&runner=${selected.eventId}`
+        )}
         header={
           <RunnerSwitcher
             runners={runners}

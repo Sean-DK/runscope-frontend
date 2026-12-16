@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { HubConnection } from '@microsoft/signalr'
 import { EventLocation } from '../../events/types'
 import { groupsApi } from '../../groups/api'
+import { eventsApi } from '../../events/api'
 import { useGroupSpectatorStore } from '../store/groupSpectatorStore'
 import { DEBOUNCE_MS } from './useSpectatorSignalR'
 import {
@@ -33,6 +34,19 @@ export const useGroupSpectatorSignalR = (groupId: string | null) => {
       }
     }
 
+    // Refetch every runner's track - fills in anything missed while disconnected
+    const refreshHistories = async () => {
+      const { runners } = useGroupSpectatorStore.getState()
+      await Promise.all(runners.map(async (runner) => {
+        try {
+          const history = await eventsApi.getLocations(runner.eventId)
+          if (!stopped) useGroupSpectatorStore.getState().setRunnerHistory(runner.eventId, history)
+        } catch {
+          // Keep what we have
+        }
+      }))
+    }
+
     // Apply the newest buffered location for each runner every DEBOUNCE_MS
     const debounceTimer = setInterval(() => {
       if (pendingRef.current.size === 0) return
@@ -47,7 +61,10 @@ export const useGroupSpectatorSignalR = (groupId: string | null) => {
 
     connection.on('LocationUpdate', (message: LocationUpdateMessage) => {
       if (!message.eventId) return
-      pendingRef.current.set(message.eventId, toEventLocation(message))
+      const location = toEventLocation(message)
+      pendingRef.current.set(message.eventId, location)
+      // Splits want every point, not just the one the debounce keeps
+      useGroupSpectatorStore.getState().appendHistory(message.eventId, location)
     })
 
     connection.on('StatusUpdate', (update: StatusUpdateMessage) => {
@@ -65,6 +82,7 @@ export const useGroupSpectatorSignalR = (groupId: string | null) => {
         await connection.invoke('JoinRaceGroup', groupId)
         store.setConnectionStatus('Connected')
         await refreshGroup()
+        await refreshHistories()
       } catch {
         // Still connected even if the catch-up fetch failed
       }

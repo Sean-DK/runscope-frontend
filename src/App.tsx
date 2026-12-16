@@ -18,6 +18,7 @@ import { JoinEventPage } from './pages/JoinEventPage'
 import { UnitSelectPage } from './pages/UnitSelectPage'
 import { SpectatorPage } from './pages/SpectatorPage'
 import { GroupSpectatorPage } from './pages/GroupSpectatorPage'
+import { ReplayPage } from './pages/ReplayPage'
 import { PastEventsPage } from './pages/PastEventsPage'
 import { PastEventDetailPage } from './pages/PastEventDetailPage'
 import { YouPage } from './pages/YouPage'
@@ -69,6 +70,8 @@ const AppRoutes = () => {
       <Route path="/events/:id/watch" element={<SpectatorPage />} />
       <Route path="/groups/:id/units" element={<UnitSelectPage />} />
       <Route path="/groups/:id/watch" element={<GroupSpectatorPage />} />
+      <Route path="/events/:id/replay" element={<ReplayPage mode="event" />} />
+      <Route path="/groups/:id/replay" element={<ReplayPage mode="group" />} />
       <Route path="/routes/shared/:id" element={<SharedRoutePage />} />
       <Route path="/demo" element={<DemoPage />} />
       <Route path="/haptics-test" element={<HapticsTestPage />} />

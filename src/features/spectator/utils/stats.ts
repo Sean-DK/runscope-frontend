@@ -13,8 +13,13 @@ export const emptyStats = (): SpectatorStats => ({
   estimatedFinishTimestamp: null,
 })
 
-// Derives everything the stat cards show from a runner's latest location
-export const computeSpectatorStats = (event: RaceEvent, location: EventLocation): SpectatorStats => {
+// Derives everything the stat cards show from a runner's latest location.
+// `nowMs` is the moment to measure from - replays pass the playback time.
+export const computeSpectatorStats = (
+  event: RaceEvent,
+  location: EventLocation,
+  nowMs: number = Date.now(),
+): SpectatorStats => {
   const totalDistance = event.route.totalDistance
   const distanceRemainingMeters = Math.max(
     0,
@@ -30,7 +35,7 @@ export const computeSpectatorStats = (event: RaceEvent, location: EventLocation)
       location.averagePaceSecondsPerMile * remainingMiles
     )
     estimatedFinishTimestamp = new Date(
-      Date.now() + estimatedFinishSeconds * 1000
+      nowMs + estimatedFinishSeconds * 1000
     ).toISOString()
   }
 
@@ -38,7 +43,7 @@ export const computeSpectatorStats = (event: RaceEvent, location: EventLocation)
   let elapsedSeconds: number | null = null
   if (event.startedAt) {
     elapsedSeconds = Math.floor(
-      (Date.now() - new Date(event.startedAt).getTime()) / 1000
+      (nowMs - new Date(event.startedAt).getTime()) / 1000
     )
   }
 

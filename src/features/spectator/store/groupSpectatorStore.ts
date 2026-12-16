@@ -6,6 +6,7 @@ import { runnerColor } from '../../../shared/ds'
 import { ConnectionStatus, MapMode, SpectatorStats } from '../types'
 import { computeSpectatorStats, emptyStats } from '../utils/stats'
 import { StatusUpdateMessage } from '../utils/hubConnection'
+import { appendLocation, mergeHistory } from '../utils/splits'
 
 export interface GroupRunnerState {
   eventId:    string
@@ -15,6 +16,8 @@ export interface GroupRunnerState {
   event:      RaceEvent
   position:   [number, number] | null
   stats:      SpectatorStats
+  history:    EventLocation[]   // every point so far - splits are rebuilt from it
+  historyLoaded: boolean
 }
 
 interface GroupSpectatorStoreState {
@@ -31,6 +34,8 @@ interface GroupSpectatorStoreState {
   setGroup: (group: RaceGroup, preferredEventId?: string | null) => void
   selectRunner: (eventId: string) => void
   applyLocationUpdate: (eventId: string, location: EventLocation) => void
+  appendHistory: (eventId: string, location: EventLocation) => void
+  setRunnerHistory: (eventId: string, history: EventLocation[]) => void
   applyStatusUpdate: (eventId: string, update: StatusUpdateMessage) => void
   setConnectionStatus: (status: ConnectionStatus) => void
   setMapMode: (mode: MapMode) => void
@@ -56,6 +61,8 @@ export const useGroupSpectatorStore = create<GroupSpectatorStoreState>((set, get
   // Called on load and whenever the group changes (e.g. a runner joins).
   // The server copy is always at least as fresh as anything we've applied live.
   setGroup: (group, preferredEventId) => {
+    // Keep each runner's track across refreshes - the group payload doesn't carry it
+    const previous = new Map(get().runners.map((r) => [r.eventId, r]))
     const runners: GroupRunnerState[] = group.runners.map((runner, i) => {
       const event = runnerToEvent(runner, group)
       return {
@@ -66,6 +73,8 @@ export const useGroupSpectatorStore = create<GroupSpectatorStoreState>((set, get
         event,
         position:   runner.lastLocation?.coordinates ?? null,
         stats:      runner.lastLocation ? computeSpectatorStats(event, runner.lastLocation) : emptyStats(),
+        history:       previous.get(runner.eventId)?.history ?? [],
+        historyLoaded: previous.get(runner.eventId)?.historyLoaded ?? false,
       }
     })
 
@@ -84,7 +93,26 @@ export const useGroupSpectatorStore = create<GroupSpectatorStoreState>((set, get
   applyLocationUpdate: (eventId, location) => set((state) => ({
     runners: state.runners.map((r) =>
       r.eventId === eventId
-        ? { ...r, position: location.coordinates, stats: computeSpectatorStats(r.event, location) }
+        ? {
+            ...r,
+            position: location.coordinates,
+            stats:    computeSpectatorStats(r.event, location),
+            history:  appendLocation(r.history, location),
+          }
+        : r
+    ),
+  })),
+
+  appendHistory: (eventId, location) => set((state) => ({
+    runners: state.runners.map((r) =>
+      r.eventId === eventId ? { ...r, history: appendLocation(r.history, location) } : r
+    ),
+  })),
+
+  setRunnerHistory: (eventId, history) => set((state) => ({
+    runners: state.runners.map((r) =>
+      r.eventId === eventId
+        ? { ...r, history: mergeHistory(history, r.history), historyLoaded: true }
         : r
     ),
   })),

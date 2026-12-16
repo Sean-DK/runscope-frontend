@@ -1,5 +1,9 @@
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { RaceEvent, CANCEL_REASONS } from '../types'
+import { RaceEvent, CANCEL_REASONS, EventLocation } from '../types'
+import { eventsApi } from '../api'
+import { computeSplits, splitUnitMeters } from '../../spectator/utils/splits'
+import { SplitsList } from '../../spectator/components/SplitsList'
 import { C, F, screenPad } from '../../../shared/ds'
 import { hapticLight } from '../../../shared/utils/haptics'
 import { useUnits } from '../../../shared/hooks/useUnits'
@@ -48,6 +52,20 @@ export const PastEventDetail = ({ event }: Props) => {
   const avgPace    = event.lastLocation?.averagePaceSecondsPerMile ?? null
   const distCovered = event.lastLocation?.distanceFromStart ?? null
   const distTotal  = event.route.totalDistance ? fmtDist(event.route.totalDistance, useMetric) : '--'
+
+  // The GPS track - splits are rebuilt from it, and it's what a replay plays back
+  const [history, setHistory] = useState<EventLocation[]>([])
+  useEffect(() => {
+    let cancelled = false
+    eventsApi.getLocations(event.id)
+      .then((h) => { if (!cancelled) setHistory(h) })
+      .catch(() => { /* no splits or replay, the rest of the page still works */ })
+    return () => { cancelled = true }
+  }, [event.id])
+
+  const unitMeters = splitUnitMeters(useMetric)
+  const splits     = useMemo(() => computeSplits(history, event, unitMeters, Date.now()), [history, event, unitMeters])
+  const canReplay  = !!event.startedAt && history.length > 0
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', backgroundColor: C.base }}>
@@ -118,6 +136,13 @@ export const PastEventDetail = ({ event }: Props) => {
         <StatCell label="Avg pace" value={avgPace !== null ? fmtPace(avgPace, useMetric) : '--'} />
       </div>
 
+      {/* Splits */}
+      {splits.length > 0 && (
+        <div style={{ margin: `16px ${screenPad}px 0`, padding: '14px 16px 16px', background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16 }}>
+          <SplitsList splits={splits} useMetric={useMetric} unitMeters={unitMeters} />
+        </div>
+      )}
+
       {/* Timeline */}
       <div style={{ margin: `16px ${screenPad}px 0`, background: C.surface, border: `1px solid ${C.hairline}`, borderRadius: 16, overflow: 'hidden' }}>
         <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.13em', textTransform: 'uppercase', color: C.textTertiary, margin: 0, padding: '14px 16px 8px' }}>
@@ -129,15 +154,36 @@ export const PastEventDetail = ({ event }: Props) => {
         {event.endedAt && !event.finishedAt && <TimeRow label="Ended" value={fmtTime(event.endedAt)} last />}
       </div>
 
-      {/* Share recap */}
-      {isFinished && (
-        <div style={{ padding: `16px ${screenPad}px 28px`, marginTop: 'auto' }}>
-          <button style={{
-            width: '100%', padding: '14px', borderRadius: 16, border: 'none',
-            background: C.volt, color: C.base, fontFamily: F.ui, fontSize: 15, fontWeight: 700, cursor: 'pointer',
-          }}>
-            Share recap
-          </button>
+      {/* Share recap + replay */}
+      {(isFinished || canReplay) && (
+        <div style={{ padding: `16px ${screenPad}px 28px`, marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {isFinished && (
+            <button style={{
+              width: '100%', padding: '14px', borderRadius: 16, border: 'none',
+              background: C.volt, color: C.base, fontFamily: F.ui, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+            }}>
+              Share recap
+            </button>
+          )}
+          {canReplay && (
+            <button
+              onClick={() => {
+                hapticLight()
+                navigate(`/events/${event.id}/replay?units=${useMetric ? 'kilometers' : 'miles'}`)
+              }}
+              style={{
+                width: '100%', padding: '14px', borderRadius: 16,
+                border: `1px solid ${C.hairline}`, background: C.elevated,
+                color: C.textPrimary, fontFamily: F.ui, fontSize: 15, fontWeight: 700, cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill={C.volt}>
+                <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" />
+              </svg>
+              Watch replay
+            </button>
+          )}
         </div>
       )}
     </div>
