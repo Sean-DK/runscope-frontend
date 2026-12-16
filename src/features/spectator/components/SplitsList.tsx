@@ -24,6 +24,27 @@ const fmtDelta = (seconds: number): string => {
 const deltaColor = (seconds: number): string =>
   Math.round(seconds) === 0 ? C.textPrimary : seconds > 0 ? C.red : C.green
 
+// The running total, LiveSplit style: red behind, green ahead - full strength
+// when the latest split pushed it further that way, faded when it pulled back
+// (behind but gaining time, or ahead but losing it)
+const totalColor = (total: number, latestDelta: number): string => {
+  if (Math.round(total) === 0) return C.textPrimary
+  const base = total > 0 ? C.red : C.green
+  const pullingBack = Math.round(latestDelta) !== 0 && (latestDelta > 0) !== (total > 0)
+  return pullingBack ? `${base}8C` : base
+}
+
+// Each split's +/- and the running total through it. Null for a split only just begun.
+const runningDeltas = (plan: PacePlan, splits: Split[]) => {
+  let sum = 0
+  return splits.map((split) => {
+    const delta = splitDelta(plan, split)
+    if (delta === null) return { delta: null, total: null }
+    sum += delta
+    return { delta, total: sum }
+  })
+}
+
 const splitLabel = (split: Split, unitMeters: number, suffix: string): string => {
   if (split.state !== 'final') return `${split.index}${suffix}`
   // The short last leg is labelled with where the race actually ended, e.g. 13.1mi
@@ -121,6 +142,8 @@ const PaceRows = ({ splits, unitMeters, suffix }: { splits: Split[]; unitMeters:
 // ── Racing a goal: how far off an even pace to it they are ──
 const PlanSummary = ({ plan, splits, finish }: { plan: PacePlan; splits: Split[]; finish: { label: string; seconds: number } | null }) => {
   const overall  = overallDelta(plan, splits)
+  // The last split with anything to say decides whether the total is growing or shrinking
+  const latest   = runningDeltas(plan, splits).reduce<number>((last, d) => d.delta ?? last, 0)
   const strategy = plan.strategy ? PACE_STRATEGIES.find((s) => s.value === plan.strategy) : null
   const onPace   = overall !== null && Math.round(overall) === 0
   const time     = { color: C.textPrimary, fontFamily: F.display, letterSpacing: '.02em' }
@@ -146,7 +169,7 @@ const PlanSummary = ({ plan, splits, finish }: { plan: PacePlan; splits: Split[]
       </div>
       {overall !== null && (
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <div style={{ fontFamily: F.display, fontSize: 20, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: deltaColor(overall), lineHeight: 1.1 }}>
+          <div style={{ fontFamily: F.display, fontSize: 20, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: totalColor(overall, latest), lineHeight: 1.1 }}>
             {fmtDelta(overall)}
           </div>
           <p style={{ ...eyebrow, fontSize: 10, marginTop: 3 }}>{onPace ? 'On pace' : overall > 0 ? 'Behind' : 'Ahead'}</p>
@@ -156,39 +179,46 @@ const PlanSummary = ({ plan, splits, finish }: { plan: PacePlan; splits: Split[]
   )
 }
 
-// Split, the even-pace time it should take, the time it took, and the difference
+// Split, the even-pace time it should take, the time it took, the difference,
+// and how far ahead or behind they are by the end of it
 const PlanRows = ({ splits, plan, unitMeters, suffix }: { splits: Split[]; plan: PacePlan; unitMeters: number; suffix: string }) => {
   const col  = (width: number): CSSProperties => ({ width, flexShrink: 0, textAlign: 'right' })
   const head: CSSProperties = { ...eyebrow, fontSize: 9.5, letterSpacing: '.1em' }
+  const num:  CSSProperties = { fontFamily: F.display, fontSize: 13, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
+  const rows = runningDeltas(plan, splits)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ ...head, flex: 1 }}>Split</span>
-        <span style={{ ...head, ...col(56) }}>Goal</span>
-        <span style={{ ...head, ...col(56) }}>Time</span>
-        <span style={{ ...head, ...col(64) }}>+/-</span>
+        <span style={{ ...head, ...col(52) }}>Goal</span>
+        <span style={{ ...head, ...col(54) }}>Time</span>
+        <span style={{ ...head, ...col(54) }}>+/-</span>
+        <span style={{ ...head, ...col(60) }}>Total</span>
       </div>
 
-      {splits.map((split) => {
-        const isCurrent = split.state === 'current'
-        const delta     = splitDelta(plan, split)
+      {splits.map((split, i) => {
+        const isCurrent        = split.state === 'current'
+        const { delta, total } = rows[i]
         // The goal for the whole split, so it reads as a target even mid-split
-        const planned   = planSecondsBetween(plan, split.startDistance, isCurrent ? split.endDistance : split.startDistance + split.distance)
+        const planned = planSecondsBetween(plan, split.startDistance, isCurrent ? split.endDistance : split.startDistance + split.distance)
 
         return (
-          <div key={split.index} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: isCurrent ? 0.5 : 1 }}>
-            <span style={{ flex: 1, fontFamily: F.mono, fontSize: 13, color: C.textSecondary }}>
+          <div key={split.index} style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: isCurrent ? 0.5 : 1 }}>
+            <span style={{ flex: 1, minWidth: 0, fontFamily: F.mono, fontSize: 13, color: C.textSecondary }}>
               {splitLabel(split, unitMeters, suffix)}
             </span>
-            <span style={{ ...col(56), fontFamily: F.display, fontSize: 13, fontVariantNumeric: 'tabular-nums', color: C.textTertiary }}>
+            <span style={{ ...col(52), ...num, color: C.textTertiary }}>
               {fmtSplitTime(planned)}
             </span>
-            <span style={{ ...col(56), fontFamily: F.display, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: C.textPrimary }}>
+            <span style={{ ...col(54), ...num, fontWeight: 600, color: C.textPrimary }}>
               {fmtSplitTime(split.seconds)}
             </span>
-            <span style={{ ...col(64), fontFamily: F.display, fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: delta === null ? C.textTertiary : deltaColor(delta), whiteSpace: 'nowrap' }}>
+            <span style={{ ...col(54), ...num, fontWeight: 700, color: delta === null ? C.textTertiary : deltaColor(delta) }}>
               {delta === null ? '--' : fmtDelta(delta)}
+            </span>
+            <span style={{ ...col(60), ...num, fontWeight: 700, color: total === null || delta === null ? C.textTertiary : totalColor(total, delta) }}>
+              {total === null ? '--' : fmtDelta(total)}
             </span>
           </div>
         )
