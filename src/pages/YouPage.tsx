@@ -5,6 +5,7 @@ import { UnitPreference } from '../features/auth/types'
 import { C, F, screenPad } from '../shared/ds'
 import { useEffect, useState } from 'react'
 import { fetchClient } from '../shared/utils/fetchClient'
+import { TrackerSection } from '../features/trackers/components/TrackerSection'
 
 // ── Types ──────────────────────────────────────────────────
 interface PersonalRecord {
@@ -453,6 +454,9 @@ export const YouPage = () => {
           }
         />
       </div>
+
+      {/* GPS tracker: run without the phone */}
+      <TrackerSection />
 
       {/* Personal Records section */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
