@@ -19,8 +19,13 @@ export const authApi = {
     })
   },
 
-  getGoogleSignInUrl: (returnUrl: string): string => {
+  // challenge: from the iOS app, so the sign-in comes back through its URL scheme
+  getGoogleSignInUrl: (returnUrl: string, challenge?: string): string => {
     const params = new URLSearchParams({ returnUrl })
+    if (challenge) {
+      params.set('client', 'ios')
+      params.set('challenge', challenge)
+    }
     return `${BASE}/api/auth/google?${params.toString()}`
   },
 

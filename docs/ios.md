@@ -34,8 +34,8 @@ the phone plugged in. On iOS 16+ the phone also needs Developer Mode on
   plugged into your Mac.
 - Builds expire after 7 days. Run it from Xcode again to refresh.
 - At most 3 sideloaded apps per phone.
-- No Universal Links, so Google sign-in can't return to the app the way it
-  does on Android (see below).
+- No Universal Links, so Google sign-in comes back through the app's URL
+  scheme instead (see below).
 
 **No Mac.**
 - Build an unsigned `.ipa` on a macOS CI runner (e.g. GitHub Actions).
@@ -49,16 +49,21 @@ the phone plugged in. On iOS 16+ the phone also needs Developer Mode on
 - The App Store is optional. Review will ask why the app uses background
   location; live race tracking is an accepted reason.
 
-## Sign-in: still to do
+## Sign-in
 
 After Google sign-in the API redirects to
-`https://runscope.stablesea.net/auth/callback?token=...`. On Android an App
-Link (`AndroidManifest.xml`) opens that in the app. The iOS version of that:
+`https://runscope.stablesea.net/auth/callback?token=...`, and on Android an
+App Link (`AndroidManifest.xml`) opens that in the app. The iOS version of App
+Links (Universal Links) needs a paid account, so iOS uses a URL scheme instead:
 
-- **Paid account:** Universal Links. Add the Associated Domains capability
-  (`applinks:runscope.stablesea.net`) and serve
-  `/.well-known/apple-app-site-association` from the site with your Team ID.
-- **Free account:** a custom URL scheme (e.g. `net.stablesea.runscope://`),
-  with the API redirecting there for the iOS app. Any app can claim a custom
-  scheme, so the exchange should also check a secret only the app knows
-  (PKCE-style) before handing over a session.
+1. Before opening Google, the app makes a random secret, keeps it, and sends
+   its SHA-256 with the sign-in (`client=ios&challenge=...`), like PKCE.
+2. The API redirects to `net.stablesea.runscope://auth/callback?token=...`
+   (registered in `Info.plist`). Safari asks whether to open RunScope.
+3. The app exchanges the token together with the secret. Any app can claim a
+   URL scheme, so a token caught by another one is useless without it.
+
+Web and Android sign-ins don't send a challenge and work as before.
+
+Check on a real iPhone: that the "Open in RunScope?" prompt appears after
+Google and that you land signed in.

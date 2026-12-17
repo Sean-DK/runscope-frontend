@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore'
 import { authApi } from '../api'
 import { Capacitor } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
+import { beginAppSignIn, usesAppScheme } from '../appSignIn'
 
 export const useAuth = () => {
   const store = useAuthStore()
@@ -20,9 +21,10 @@ export const useAuth = () => {
   }
 }, [store])
 
-  const signIn = useCallback((returnUrl: string = '/') => {
-    const url = authApi.getGoogleSignInUrl(returnUrl)
-    
+  const signIn = useCallback(async (returnUrl: string = '/') => {
+    const challenge = usesAppScheme() ? await beginAppSignIn() : undefined
+    const url = authApi.getGoogleSignInUrl(returnUrl, challenge)
+
     if (Capacitor.isNativePlatform()) {
       Browser.open({ 
         url,

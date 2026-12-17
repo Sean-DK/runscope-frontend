@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../features/auth/hooks/useAuth'
 import { useAuthStore } from '../features/auth/store/authStore'
 import { AuthUser } from '../features/auth/types'
+import { takeAppSignInVerifier, usesAppScheme } from '../features/auth/appSignIn'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -27,7 +28,7 @@ export const AuthCallbackPage = () => {
             method:      'POST',
             credentials: 'include',
             headers:     { 'Content-Type': 'application/json' },
-            body:        JSON.stringify({ token }),
+            body:        JSON.stringify({ token, verifier: usesAppScheme() ? takeAppSignInVerifier() : undefined }),
             cache:       'no-store',
           })
           const text = await response.text()

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-route
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useAuth } from './features/auth/hooks/useAuth'
+import { deepLinkPath } from './features/auth/appSignIn'
 import { useActiveEventRedirect } from './features/events/hooks/useActiveEventRedirect'
 import { AppLayout } from './shared/components/AppLayout'
 import { HomePage } from './pages/HomePage'
@@ -44,8 +45,7 @@ const AppRoutes = () => {
     if (!Capacitor.isNativePlatform()) return
   
     CapApp.addListener('appUrlOpen', async (event) => {
-      const url = new URL(event.url)
-      const path = url.pathname + url.search
+      const path = deepLinkPath(event.url)
   
       // Close the in-app browser if it's open
       try {
