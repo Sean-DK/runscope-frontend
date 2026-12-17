@@ -3,9 +3,10 @@ import { CANCEL_REASONS, EventLocation, RaceEvent } from '../../events/types'
 import { ConnectionStatus, SpectatorStats } from '../types'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { hapticLight } from '../../../shared/utils/haptics'
-import { computeSplits, flaggedSplitIndexes, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../utils/splits'
+import { Split, computeSplits, flaggedSplitIndexes, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../utils/splits'
 import { recordFor, useSplitRecords } from '../../series/hooks/useSplitRecords'
 import { SplitsList } from './SplitsList'
+import { GoldSplitInfo, goldSplitMessage } from './GoldSplitInfo'
 
 const MILE = 1609.344
 const KM   = 1000
@@ -123,11 +124,14 @@ export const StatsDrawer = ({
     [history, event, unitMeters, now, nowMs],
   )
   const pacePlan = useMemo(() => pacePlanFor(event), [event])
-  // Splits that beat everything the runner has done in this event before
+  // Splits that beat everything the runner has done in this type of event before
   const records  = useSplitRecords(history ? event.id : null)
   const record   = recordFor(records, useMetric)
   const golds    = useMemo(() => goldSplitIndexes(splits ?? [], record, records?.flags), [splits, record, records])
   const flagged  = useMemo(() => flaggedSplitIndexes(splits ?? [], records?.flags), [splits, records])
+  // The gold split a spectator tapped, to explain what it means
+  const [goldInfo, setGoldInfo] = useState<Split | null>(null)
+  useEffect(() => setGoldInfo(null), [event.id])
 
   const isPending   = event.status === 'Pending'
   const isCancelled = event.status === 'Cancelled'
@@ -432,7 +436,16 @@ export const StatsDrawer = ({
                     listRef={splitsRef}
                     golds={golds}
                     flagged={flagged}
+                    onGoldTap={(split) => { hapticLight(); setGoldInfo(split) }}
                   />
+                  {goldInfo && (
+                    <GoldSplitInfo
+                      split={goldInfo}
+                      message={goldSplitMessage(goldInfo, golds, records, useMetric)}
+                      useMetric={useMetric}
+                      onClose={() => setGoldInfo(null)}
+                    />
+                  )}
                 </div>
               )}
             </div>

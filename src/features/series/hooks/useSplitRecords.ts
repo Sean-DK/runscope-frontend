@@ -7,7 +7,8 @@ import { SplitRecords } from '../types'
 const cache = new Map<string, SplitRecords>()
 
 // The fastest mile and km split from the runner's earlier runs of the same
-// event, plus this run's stretches marked as bad data. Bump `version` (after
+// type of event, plus this run's stretches marked as bad data, the runner's
+// first name and the event type. Bump `version` (after
 // forgetSplitRecords) to fetch again.
 export const useSplitRecords = (runId: string | null | undefined, version = 0): SplitRecords | null => {
   const [records, setRecords] = useState<SplitRecords | null>(() => (runId ? cache.get(runId) ?? null : null))

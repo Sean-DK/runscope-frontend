@@ -54,6 +54,10 @@ export interface SplitRecords {
   mile:      number | null
   kilometer: number | null
   flags?:    SplitFlag[]   // this run's marked stretches (from the records endpoint)
+  // For telling spectators what a gold split means
+  runnerFirstName?:      string | null
+  eventType?:            EventType
+  customDistanceMeters?: number | null
 }
 
 export interface SeriesDetail {

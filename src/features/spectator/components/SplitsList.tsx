@@ -51,7 +51,7 @@ const runningDeltas = (plan: PacePlan, splits: Split[]) => {
 }
 
 // Gold rows drop the red/green for one dark ink - gold already says it was quick
-const GOLD_INK = '#2A1D02'
+export const GOLD_INK = '#2A1D02'
 
 // A gold row bleeds a little past the column edges so the shine has room
 const goldRow: CSSProperties = { margin: '0 -8px', padding: '5px 8px', borderRadius: 8 }
@@ -77,15 +77,17 @@ interface SplitsListProps {
   // For a list that scrolls inside a fixed-height panel: the pace summary stays put
   scroll?:     boolean
   listRef?:    Ref<HTMLDivElement>
-  // Split indexes that beat every split before them in this event
+  // Split indexes that beat every split before them in this type of event
   golds?:      Set<number>
   // Split indexes through a stretch marked as bad data (GPS drift and the like)
   flagged?:    Set<number>
   // The runner's own finished runs: tap a split to mark it as bad data, or not
   onSplitTap?: (split: Split) => void
+  // Spectators: tap a gold split to hear what it means
+  onGoldTap?:  (split: Split) => void
 }
 
-export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTitle = true, scroll = false, listRef, golds, flagged, onSplitTap }: SplitsListProps) => {
+export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTitle = true, scroll = false, listRef, golds, flagged, onSplitTap, onGoldTap }: SplitsListProps) => {
   const suffix = useMetric ? 'k' : 'mi'
 
   return (
@@ -101,8 +103,8 @@ export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTi
         // Padded out to the side so a gold row's bleed isn't clipped when the list scrolls
         <div ref={listRef} style={{ flex: '1 1 auto', minHeight: 0, overflowY: scroll ? 'auto' : undefined, margin: '0 -8px', padding: '0 8px' }}>
           {plan
-            ? <PlanRows splits={splits} plan={plan} unitMeters={unitMeters} suffix={suffix} golds={golds} flagged={flagged} onSplitTap={onSplitTap} />
-            : <PaceRows splits={splits} unitMeters={unitMeters} suffix={suffix} golds={golds} flagged={flagged} onSplitTap={onSplitTap} />}
+            ? <PlanRows splits={splits} plan={plan} unitMeters={unitMeters} suffix={suffix} golds={golds} flagged={flagged} onSplitTap={onSplitTap} onGoldTap={onGoldTap} />
+            : <PaceRows splits={splits} unitMeters={unitMeters} suffix={suffix} golds={golds} flagged={flagged} onSplitTap={onSplitTap} onGoldTap={onGoldTap} />}
         </div>
       )}
     </div>
@@ -118,6 +120,7 @@ interface RowsProps {
   golds?:      Set<number>
   flagged?:    Set<number>
   onSplitTap?: (split: Split) => void
+  onGoldTap?:  (split: Split) => void
 }
 
 // Amber warning mark beside a split marked as bad data
@@ -129,13 +132,16 @@ const FlagMark = () => (
   </svg>
 )
 
-// What a row needs to be tappable, for splits that are done
-const tapProps = (split: Split, onSplitTap?: (split: Split) => void) =>
-  onSplitTap && split.state !== 'current'
-    ? { onClick: () => onSplitTap(split), role: 'button' as const, style: { cursor: 'pointer' } }
+// What a row needs to be tappable, for splits that are done. Gold rows can
+// be tapped on their own, for spectators.
+const tapProps = (split: Split, gold: boolean, onSplitTap?: (split: Split) => void, onGoldTap?: (split: Split) => void) => {
+  const onTap = onSplitTap ?? (gold ? onGoldTap : undefined)
+  return onTap && split.state !== 'current'
+    ? { onClick: () => onTap(split), role: 'button' as const, style: { cursor: 'pointer' } }
     : { style: {} }
+}
 
-const PaceRows = ({ splits, unitMeters, suffix, golds, flagged, onSplitTap }: RowsProps) => {
+const PaceRows = ({ splits, unitMeters, suffix, golds, flagged, onSplitTap, onGoldTap }: RowsProps) => {
   // Room for the warning mark beside the label when any split has one
   const labelWidth = flagged?.size ? 60 : 44
   const paces = splits
@@ -161,7 +167,7 @@ const PaceRows = ({ splits, unitMeters, suffix, golds, flagged, onSplitTap }: Ro
         const isCurrent = split.state === 'current'
         const gold      = golds?.has(split.index) ?? false
         const bad       = flagged?.has(split.index) ?? false
-        const tap       = tapProps(split, onSplitTap)
+        const tap       = tapProps(split, gold, onSplitTap, onGoldTap)
         return (
           <div
             key={split.index}
@@ -234,7 +240,7 @@ const PlanSummary = ({ plan, splits, finish }: { plan: PacePlan; splits: Split[]
 
 // Split, the even-pace time it should take, the time it took, the difference,
 // and how far ahead or behind they are by the end of it
-const PlanRows = ({ splits, plan, unitMeters, suffix, golds, flagged, onSplitTap }: RowsProps & { plan: PacePlan }) => {
+const PlanRows = ({ splits, plan, unitMeters, suffix, golds, flagged, onSplitTap, onGoldTap }: RowsProps & { plan: PacePlan }) => {
   const col  = (width: number): CSSProperties => ({ width, flexShrink: 0, textAlign: 'right' })
   const head: CSSProperties = { ...eyebrow, fontSize: 9.5, letterSpacing: '.1em' }
   const num:  CSSProperties = { fontFamily: F.display, fontSize: 13, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
@@ -258,7 +264,7 @@ const PlanRows = ({ splits, plan, unitMeters, suffix, golds, flagged, onSplitTap
         const gold    = golds?.has(split.index) ?? false
         const bad     = flagged?.has(split.index) ?? false
         const ink     = (color: string) => gold ? GOLD_INK : color
-        const tap     = tapProps(split, onSplitTap)
+        const tap     = tapProps(split, gold, onSplitTap, onGoldTap)
 
         return (
           <div
