@@ -3,7 +3,7 @@ import { CANCEL_REASONS, EventLocation, RaceEvent } from '../../events/types'
 import { ConnectionStatus, SpectatorStats } from '../types'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { hapticLight } from '../../../shared/utils/haptics'
-import { Split, computeSplits, flaggedSplitIndexes, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../utils/splits'
+import { Split, bestPossibleSeconds, computeSplits, flaggedSplitIndexes, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../utils/splits'
 import { recordFor, useSplitRecords } from '../../series/hooks/useSplitRecords'
 import { SplitsList } from './SplitsList'
 import { GoldSplitInfo, goldSplitMessage } from './GoldSplitInfo'
@@ -132,6 +132,13 @@ export const StatsDrawer = ({
   // The gold split a spectator tapped, to explain what it means
   const [goldInfo, setGoldInfo] = useState<Split | null>(null)
   useEffect(() => setGoldInfo(null), [event.id])
+
+  // Once it's over (or the replay has reached the end) this is the sum of golds
+  const runOver      = !!stopAt && now >= Date.parse(stopAt)
+  const bestPossible = useMemo(
+    () => splits ? bestPossibleSeconds(splits, record, flagged, event.route.totalDistance ?? 0, unitMeters, runOver) : null,
+    [splits, record, flagged, event.route.totalDistance, unitMeters, runOver],
+  )
 
   const isPending   = event.status === 'Pending'
   const isCancelled = event.status === 'Cancelled'
@@ -437,6 +444,7 @@ export const StatsDrawer = ({
                     golds={golds}
                     flagged={flagged}
                     onGoldTap={(split) => { hapticLight(); setGoldInfo(split) }}
+                    bestPossible={bestPossible}
                   />
                   {goldInfo && (
                     <GoldSplitInfo

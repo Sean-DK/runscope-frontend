@@ -205,7 +205,7 @@ export const flaggedSplitIndexes = (splits: Split[], flags: FlaggedStretch[] | u
   new Set(splits.filter((s) => isSplitFlagged(s, flags)).map((s) => s.index))
 
 // A full split is gold when it beats every split from the runner's earlier
-// runs of the same event, and every split before it in this run. `record` is
+// runs of the same type of event, and every split before it in this run. `record` is
 // the fastest full split from those earlier runs; null means there's nothing
 // to beat yet (a first run), so nothing is gold. Partial last legs, the split
 // still being run, and splits marked as bad data never count.
@@ -223,4 +223,39 @@ export const goldSplitIndexes = (
     best = Math.min(best, split.seconds)
   }
   return golds
+}
+
+// Best possible time, the way LiveSplit works it out: the time so far, with
+// every split still to come run at gold pace. The gold is the faster of the
+// record from earlier runs and the best full split in this run (so a new gold
+// mid-race counts straight away); a first run uses its own best split so far.
+// The split being run counts at gold pace until it's taken longer than that,
+// then at the time it's taken. Once the run is over it's the sum of golds:
+// the whole course at gold pace. Null until there's a gold to go on.
+export const bestPossibleSeconds = (
+  splits: Split[],
+  record: number | null | undefined,
+  flagged: Set<number>,
+  totalMeters: number,
+  unitMeters: number,
+  over: boolean,
+): number | null => {
+  let gold = record ?? Infinity
+  for (const split of splits) {
+    if (split.state === 'complete' && !flagged.has(split.index)) gold = Math.min(gold, split.seconds)
+  }
+  if (!Number.isFinite(gold) || !(totalMeters > 0)) return null
+  const goldFor = (meters: number) => gold * Math.max(0, meters) / unitMeters
+
+  if (over) return goldFor(totalMeters)
+
+  const current = splits.find((s) => s.state === 'current')
+  const done    = splits.filter((s) => s.state !== 'current')
+  const doneSec = done.reduce((sum, s) => sum + s.seconds, 0)
+  if (!current) {
+    const reached = done.length ? done[done.length - 1].startDistance + done[done.length - 1].distance : 0
+    return doneSec + goldFor(totalMeters - reached)
+  }
+  const segment = Math.min(current.endDistance, totalMeters) - current.startDistance
+  return doneSec + Math.max(current.seconds, goldFor(segment)) + goldFor(totalMeters - current.endDistance)
 }

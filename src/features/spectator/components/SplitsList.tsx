@@ -85,15 +85,21 @@ interface SplitsListProps {
   onSplitTap?: (split: Split) => void
   // Spectators: tap a gold split to hear what it means
   onGoldTap?:  (split: Split) => void
+  // Spectators: the best time still possible, shown in the header (null until
+  // there's a gold to work it out from). Left out, the header shows the pace
+  // strategy instead, and runs without a goal have no header.
+  bestPossible?: number | null
 }
 
-export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTitle = true, scroll = false, listRef, golds, flagged, onSplitTap, onGoldTap }: SplitsListProps) => {
+export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTitle = true, scroll = false, listRef, golds, flagged, onSplitTap, onGoldTap, bestPossible }: SplitsListProps) => {
   const suffix = useMetric ? 'k' : 'mi'
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: scroll ? '100%' : undefined, minHeight: 0 }}>
       {showTitle && !plan && <p style={{ ...eyebrow, marginBottom: 10 }}>Splits</p>}
-      {plan && <PlanSummary plan={plan} splits={splits} finish={finish ?? null} />}
+      {plan
+        ? <PlanSummary plan={plan} splits={splits} finish={finish ?? null} bestPossible={bestPossible} />
+        : bestPossible !== undefined && <TimesSummary finish={finish ?? null} bestPossible={bestPossible} />}
 
       {splits.length === 0 ? (
         <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textTertiary, margin: 0 }}>
@@ -207,16 +213,35 @@ const PaceRows = ({ splits, unitMeters, suffix, golds, flagged, onSplitTap, onGo
 }
 
 // ── Racing a goal: how far off an even pace to it they are ──
-const PlanSummary = ({ plan, splits, finish }: { plan: PacePlan; splits: Split[]; finish: { label: string; seconds: number } | null }) => {
+const headerTime: CSSProperties = { color: C.textPrimary, fontFamily: F.display, letterSpacing: '.02em' }
+
+// Like LiveSplit's: the time so far with every split left run at gold pace
+const BestPossibleLine = ({ seconds }: { seconds: number | null }) => (
+  <p style={{ ...eyebrow, marginTop: 6 }}>
+    Best possible time <span style={headerTime}>{seconds !== null ? fmtSplitTime(seconds) : '--'}</span>
+  </p>
+)
+
+// No goal: just where they're headed and the best they could still do
+const TimesSummary = ({ finish, bestPossible }: { finish: { label: string; seconds: number } | null; bestPossible: number | null }) => (
+  <div style={{ paddingBottom: 12, marginBottom: 10, borderBottom: `1px solid ${C.hairline}`, flexShrink: 0 }}>
+    {finish && <p style={eyebrow}>{finish.label} <span style={headerTime}>{fmtSplitTime(finish.seconds)}</span></p>}
+    <BestPossibleLine seconds={bestPossible} />
+  </div>
+)
+
+const PlanSummary = ({ plan, splits, finish, bestPossible }: { plan: PacePlan; splits: Split[]; finish: { label: string; seconds: number } | null; bestPossible?: number | null }) => {
   const overall  = overallDelta(plan, splits)
   // The last split with anything to say decides whether the total is growing or shrinking
   const latest   = runningDeltas(plan, splits).reduce<number>((last, d) => d.delta ?? last, 0)
-  const strategy = plan.strategy ? PACE_STRATEGIES.find((s) => s.value === plan.strategy) : null
+  // Spectators see the best possible time here; the strategy is still saved, just not shown to them for now
+  const strategy = bestPossible === undefined && plan.strategy ? PACE_STRATEGIES.find((s) => s.value === plan.strategy) : null
+  const twoLines = !!strategy || bestPossible !== undefined
   const onPace   = overall !== null && Math.round(overall) === 0
-  const time     = { color: C.textPrimary, fontFamily: F.display, letterSpacing: '.02em' }
+  const time     = headerTime
 
   return (
-    <div style={{ display: 'flex', alignItems: strategy ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12, marginBottom: 10, borderBottom: `1px solid ${C.hairline}`, flexShrink: 0 }}>
+    <div style={{ display: 'flex', alignItems: twoLines ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12, marginBottom: 10, borderBottom: `1px solid ${C.hairline}`, flexShrink: 0 }}>
       <div style={{ minWidth: 0 }}>
         <p style={eyebrow}>
           {plan.goal === 'target' ? 'Target' : 'PR'} <span style={time}>{fmtSplitTime(plan.totalSeconds)}</span>
@@ -233,6 +258,7 @@ const PlanSummary = ({ plan, splits, finish }: { plan: PacePlan; splits: Split[]
             <span style={{ color: C.textPrimary, fontWeight: 600 }}>{strategy.label} split</span> · {strategy.hint.toLowerCase()}
           </p>
         )}
+        {bestPossible !== undefined && <BestPossibleLine seconds={bestPossible} />}
       </div>
       {overall !== null && (
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
