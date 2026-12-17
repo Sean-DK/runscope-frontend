@@ -107,6 +107,14 @@ export const SplitsList = ({ splits, useMetric, unitMeters, plan, finish, showTi
             : <PaceRows splits={splits} unitMeters={unitMeters} suffix={suffix} golds={golds} flagged={flagged} onSplitTap={onSplitTap} onGoldTap={onGoldTap} />}
         </div>
       )}
+
+      {/* Spectators may not know what gold means: point them at the explanation */}
+      {onGoldTap && !!golds?.size && (
+        <p style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, fontFamily: F.ui, fontSize: 11.5, color: C.textTertiary, margin: '12px 0 0' }}>
+          <span className="rs-gold" style={{ width: 10, height: 10, borderRadius: 3, flexShrink: 0 }} />
+          Tap a gold split to see what it means
+        </p>
+      )}
     </div>
   )
 }
