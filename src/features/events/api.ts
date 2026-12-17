@@ -14,6 +14,8 @@ export const eventsApi = {
         openToGroup,
         seriesId:      series?.seriesId ?? null,
         newSeriesName: series?.newSeriesName ?? null,
+        newSeriesType: series?.newSeriesType ?? null,
+        newSeriesCustomDistanceMeters: series?.newSeriesCustomDistanceMeters ?? null,
       },
     }
   ),

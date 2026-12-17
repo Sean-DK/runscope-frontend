@@ -1,10 +1,31 @@
 import { CancelReason, EventStatus } from '../events/types'
 
+// What kind of race an event is. Gold splits compare runs of the same type,
+// so every half marathon is measured against every other. Training never gets golds.
+export type EventType =
+  | 'OneMile' | 'FiveK' | 'FiveMile' | 'TenK' | 'TenMile'
+  | 'HalfMarathon' | 'FullMarathon' | 'Relay' | 'Custom' | 'Training'
+
+export const EVENT_TYPES: { value: EventType; label: string }[] = [
+  { value: 'OneMile',      label: '1 Mile' },
+  { value: 'FiveK',        label: '5K' },
+  { value: 'FiveMile',     label: '5 Mile' },
+  { value: 'TenK',         label: '10K' },
+  { value: 'TenMile',      label: '10 Mile' },
+  { value: 'HalfMarathon', label: 'Half Marathon' },
+  { value: 'FullMarathon', label: 'Full Marathon' },
+  { value: 'Relay',        label: 'Relay' },
+  { value: 'Custom',       label: 'Custom' },
+  { value: 'Training',     label: 'Training' },
+]
+
 // An event a runner keeps coming back to, e.g. Akron Marathon. Each time they
 // run it is a run (a RaceEvent in code), with its own route.
 export interface SeriesSummary {
   id:                  string
   name:                string
+  type:                EventType
+  customDistanceMeters: number | null   // Custom only
   runCount:            number
   bestSeconds:         number | null   // fastest finish across its runs
   lastRunAt:           string | null
@@ -38,6 +59,8 @@ export interface SplitRecords {
 export interface SeriesDetail {
   id:           string
   name:         string
+  type:         EventType
+  customDistanceMeters: number | null
   bestSeconds:  number | null
   fastestSplit: SplitRecords
   runs:         RunSummary[]   // newest first
@@ -60,10 +83,17 @@ export interface ManualRun {
   splits:         { mile: StoredSplit[]; kilometer: StoredSplit[] }
 }
 
-// Which event a run goes under: one of theirs, or a new one by name
+// Which event a run goes under: one of theirs, or a new one by name and type
 export type SeriesChoice =
-  | { seriesId: string; newSeriesName?: undefined }
-  | { seriesId?: undefined; newSeriesName: string }
+  | { seriesId: string; newSeriesName?: undefined; newSeriesType?: undefined; newSeriesCustomDistanceMeters?: undefined }
+  | { seriesId?: undefined; newSeriesName: string; newSeriesType: EventType | null; newSeriesCustomDistanceMeters: number | null }
+
+// Creating an event, or changing one
+export interface SeriesFields {
+  name:                 string
+  type:                 EventType
+  customDistanceMeters: number | null
+}
 
 export interface NewManualRun {
   date:           string           // ISO

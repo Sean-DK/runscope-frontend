@@ -1,4 +1,4 @@
-import { SeriesChoice } from './types'
+import { EVENT_TYPES, EventType, SeriesChoice } from './types'
 
 // 25:04 or 1:52:10
 export const fmtDuration = (seconds: number): string => {
@@ -19,8 +19,31 @@ export const fmtDistance = (meters: number, metric: boolean): string =>
 // Event names are compared the way the server does: trimmed, any case
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-export const choiceIsValid = (choice: SeriesChoice | null): choice is SeriesChoice =>
-  !!choice && (!!choice.seriesId || !!choice.newSeriesName?.trim())
+// A new event needs a name and a type, and a Custom one its distance
+export const choiceIsValid = (choice: SeriesChoice | null): choice is SeriesChoice => {
+  if (!choice) return false
+  if (choice.seriesId !== undefined) return true
+  return !!choice.newSeriesName.trim() && typeIsValid(choice.newSeriesType, choice.newSeriesCustomDistanceMeters)
+}
+
+export const typeIsValid = (type: EventType | null | undefined, customMeters: number | null | undefined): type is EventType =>
+  !!type && (type !== 'Custom' || (!!customMeters && customMeters >= 100))
+
+// 5K, Half Marathon, or for Custom its distance: "Custom 8.0 km"
+export const eventTypeLabel = (type: EventType, customMeters: number | null, metric: boolean): string => {
+  if (type === 'Custom' && customMeters) return `Custom ${fmtDistance(customMeters, metric)}`
+  return EVENT_TYPES.find((t) => t.value === type)?.label ?? type
+}
+
+// The choice sent to the server, trimmed
+export const cleanChoice = (choice: SeriesChoice): SeriesChoice => {
+  if (choice.seriesId !== undefined) return { seriesId: choice.seriesId }
+  return {
+    newSeriesName:                 choice.newSeriesName.trim(),
+    newSeriesType:                 choice.newSeriesType,
+    newSeriesCustomDistanceMeters: choice.newSeriesType === 'Custom' ? choice.newSeriesCustomDistanceMeters : null,
+  }
+}
 
 // What the runner sees for the event they've picked
 export const choiceName = (choice: SeriesChoice | null, names: { id: string; name: string }[] | null): string | null => {

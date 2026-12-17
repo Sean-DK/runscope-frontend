@@ -7,8 +7,8 @@ import { apiErrorMessage } from '../shared/utils/fetchClient'
 import { ConfirmModal } from '../shared/components/ConfirmModal'
 import { seriesApi } from '../features/series/api'
 import { RunSummary, SeriesDetail } from '../features/series/types'
-import { fmtDistance, fmtDuration, fmtRunDate } from '../features/series/format'
-import { NameSheet } from '../features/series/components/NameSheet'
+import { eventTypeLabel, fmtDistance, fmtDuration, fmtRunDate } from '../features/series/format'
+import { EventSheet } from '../features/series/components/EventSheet'
 import { MoveRunSheet } from '../features/series/components/MoveRunSheet'
 import { forgetSplitRecords } from '../features/series/hooks/useSplitRecords'
 import { CANCEL_REASONS } from '../features/events/types'
@@ -81,13 +81,32 @@ export const SeriesDetailPage = () => {
           </h1>
           <button
             onClick={() => { hapticLight(); setRenaming(true) }}
-            aria-label="Rename event"
+            aria-label="Edit event"
             style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 10, border: `1px solid ${C.hairline}`, background: C.surface, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={C.textSecondary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
             </svg>
           </button>
+        </div>
+
+        {/* Type - what its gold splits are measured against */}
+        <div style={{ padding: `10px ${screenPad}px 0`, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            onClick={() => { hapticLight(); setRenaming(true) }}
+            style={{
+              padding: '5px 12px', borderRadius: 100, cursor: 'pointer',
+              border: `1px solid ${series.type === 'Training' ? C.hairline : 'rgba(200,249,78,0.35)'}`,
+              background: series.type === 'Training' ? C.surface : C.voltSoft,
+              color: series.type === 'Training' ? C.textSecondary : C.volt,
+              fontFamily: F.ui, fontSize: 12, fontWeight: 700,
+            }}
+          >
+            {eventTypeLabel(series.type, series.customDistanceMeters, useMetric)}
+          </button>
+          <span style={{ fontFamily: F.ui, fontSize: 12, color: C.textTertiary }}>
+            {series.type === 'Training' ? 'No gold splits for training' : 'Gold splits compare against all your runs of this type'}
+          </span>
         </div>
 
         {/* Stat strip */}
@@ -155,14 +174,16 @@ export const SeriesDetailPage = () => {
       </div>
 
       {renaming && (
-        <NameSheet
-          title="Rename event"
-          initial={series.name}
+        <EventSheet
+          title="Edit event"
+          initial={{ name: series.name, type: series.type, customDistanceMeters: series.customDistanceMeters }}
           confirmLabel="Save"
           onClose={() => setRenaming(false)}
-          onSave={async (name) => {
-            const saved = await seriesApi.rename(series.id, name)
-            setSeries({ ...series, name: saved.name })
+          onSave={async (fields) => {
+            const saved = await seriesApi.update(series.id, fields)
+            // A new type changes which runs every gold split is measured against
+            forgetSplitRecords()
+            setSeries({ ...series, name: saved.name, type: saved.type, customDistanceMeters: saved.customDistanceMeters })
             setRenaming(false)
           }}
         />

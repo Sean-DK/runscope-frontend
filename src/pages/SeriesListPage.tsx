@@ -6,8 +6,8 @@ import { useUnits } from '../shared/hooks/useUnits'
 import { hapticLight } from '../shared/utils/haptics'
 import { seriesApi } from '../features/series/api'
 import { SeriesSummary } from '../features/series/types'
-import { fmtDuration, fmtRunDate } from '../features/series/format'
-import { NameSheet } from '../features/series/components/NameSheet'
+import { eventTypeLabel, fmtDuration, fmtRunDate } from '../features/series/format'
+import { EventSheet } from '../features/series/components/EventSheet'
 
 const MILE = 1609.344
 const KM   = 1000
@@ -78,6 +78,7 @@ export const SeriesListPage = () => {
                 key={s.id}
                 series={s}
                 isLast={i === series.length - 1}
+                useMetric={useMetric}
                 onClick={() => { hapticLight(); navigate(`/series/${s.id}`) }}
               />
             ))}
@@ -86,12 +87,12 @@ export const SeriesListPage = () => {
       </div>
 
       {creating && (
-        <NameSheet
+        <EventSheet
           title="New event"
           confirmLabel="Create event"
           onClose={() => setCreating(false)}
-          onSave={async (name) => {
-            const created = await seriesApi.create(name)
+          onSave={async (fields) => {
+            const created = await seriesApi.create(fields)
             navigate(`/series/${created.id}`)
           }}
         />
@@ -100,7 +101,7 @@ export const SeriesListPage = () => {
   )
 }
 
-const SeriesRow = ({ series, isLast, onClick }: { series: SeriesSummary; isLast: boolean; onClick: () => void }) => (
+const SeriesRow = ({ series, isLast, useMetric, onClick }: { series: SeriesSummary; isLast: boolean; useMetric: boolean; onClick: () => void }) => (
   <div
     onClick={onClick}
     style={{
@@ -113,7 +114,7 @@ const SeriesRow = ({ series, isLast, onClick }: { series: SeriesSummary; isLast:
         {series.name}
       </div>
       <span style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary }}>
-        {series.runCount} {series.runCount === 1 ? 'run' : 'runs'}
+        {eventTypeLabel(series.type, series.customDistanceMeters, useMetric)} · {series.runCount} {series.runCount === 1 ? 'run' : 'runs'}
         {series.lastRunAt ? ` · last ${fmtRunDate(series.lastRunAt)}` : ''}
       </span>
     </div>

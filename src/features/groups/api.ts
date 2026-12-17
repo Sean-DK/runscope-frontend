@@ -22,6 +22,8 @@ export const groupsApi = {
         routeId:           routeId ?? null,
         seriesId:          series?.seriesId ?? null,
         newSeriesName:     series?.newSeriesName ?? null,
+        newSeriesType:     series?.newSeriesType ?? null,
+        newSeriesCustomDistanceMeters: series?.newSeriesCustomDistanceMeters ?? null,
       },
     })
   },

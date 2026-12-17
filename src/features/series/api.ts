@@ -1,11 +1,11 @@
 import { fetchClient } from '../../shared/utils/fetchClient'
-import { ManualRun, NewManualRun, SeriesChoice, SeriesDetail, SeriesSummary, SplitFlag, SplitRecords } from './types'
+import { ManualRun, NewManualRun, SeriesChoice, SeriesDetail, SeriesFields, SeriesSummary, SplitFlag, SplitRecords } from './types'
 
 export const seriesApi = {
   list:   () => fetchClient<SeriesSummary[]>('/api/series'),
   get:    (id: string) => fetchClient<SeriesDetail>(`/api/series/${id}`),
-  create: (name: string) => fetchClient<{ id: string; name: string }>('/api/series', { method: 'POST', body: { name } }),
-  rename: (id: string, name: string) => fetchClient<{ id: string; name: string }>(`/api/series/${id}`, { method: 'PATCH', body: { name } }),
+  create: (fields: SeriesFields) => fetchClient<SeriesFields & { id: string }>('/api/series', { method: 'POST', body: fields }),
+  update: (id: string, fields: Partial<SeriesFields>) => fetchClient<SeriesFields & { id: string }>(`/api/series/${id}`, { method: 'PATCH', body: fields }),
   // Deletes the event and every run in it (soft - kept on the server, hidden everywhere)
   remove: (id: string) => fetchClient<void>(`/api/series/${id}`, { method: 'DELETE' }),
 

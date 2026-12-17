@@ -4,7 +4,7 @@ import { apiErrorMessage } from '../../../shared/utils/fetchClient'
 import { hapticMedium } from '../../../shared/utils/haptics'
 import { seriesApi } from '../api'
 import { SeriesChoice, SeriesSummary } from '../types'
-import { choiceIsValid } from '../format'
+import { choiceIsValid, cleanChoice } from '../format'
 import { forgetSplitRecords } from '../hooks/useSplitRecords'
 import { SeriesPicker } from './SeriesPicker'
 
@@ -36,7 +36,7 @@ export const MoveRunSheet = ({ runId, currentId, suggestName, onMoved, onClose }
     setSaving(true)
     setError(null)
     try {
-      const to = await seriesApi.moveRun(runId, choice.seriesId ? { seriesId: choice.seriesId } : { newSeriesName: choice.newSeriesName!.trim() })
+      const to = await seriesApi.moveRun(runId, cleanChoice(choice))
       forgetSplitRecords()
       onMoved(to)
     } catch (err) {
@@ -70,7 +70,7 @@ export const MoveRunSheet = ({ runId, currentId, suggestName, onMoved, onClose }
         <div>
           <p style={{ fontFamily: F.ui, fontSize: 16, fontWeight: 700, color: C.textPrimary, margin: 0 }}>Move to event</p>
           <p style={{ fontFamily: F.ui, fontSize: 13, color: C.textSecondary, margin: '2px 0 0', lineHeight: 1.5 }}>
-            Gold splits are measured against the other runs in the same event.
+            Gold splits compare against your earlier runs of the same type of event.
           </p>
         </div>
 

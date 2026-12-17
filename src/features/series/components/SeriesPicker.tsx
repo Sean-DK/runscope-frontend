@@ -2,8 +2,10 @@ import React, { useEffect, useRef } from 'react'
 import { C, F } from '../../../shared/ds'
 import { RadioDot } from '../../../shared/components/RadioDot'
 import { hapticLight } from '../../../shared/utils/haptics'
+import { useUnits } from '../../../shared/hooks/useUnits'
 import { SeriesChoice, SeriesSummary } from '../types'
-import { fmtDuration } from '../format'
+import { eventTypeLabel, fmtDuration, sameName } from '../format'
+import { EventTypePicker } from './EventTypePicker'
 
 interface Props {
   series:      SeriesSummary[] | null
@@ -16,10 +18,22 @@ interface Props {
   maxHeight?:  number
 }
 
-// One of the runner's events, or a new one named on the spot
+// One of the runner's events, or a new one named and typed on the spot
 export const SeriesPicker = ({ series, choice, onChange, suggestName = '', currentId, maxHeight = 300 }: Props) => {
+  const { useMetric } = useUnits()
   const inputRef = useRef<HTMLInputElement>(null)
-  const isNew    = !!choice && choice.seriesId === undefined
+  const newChoice = choice && choice.seriesId === undefined ? choice : null
+  const isNew     = !!newChoice
+  // A new name that's already one of theirs goes into that event (the server
+  // does the same), so it takes that event's type
+  const sameAs    = newChoice ? series?.find((s) => sameName(s.name, newChoice.newSeriesName)) ?? null : null
+
+  const setNew = (name: string, type = newChoice?.newSeriesType ?? null, custom = newChoice?.newSeriesCustomDistanceMeters ?? null) => {
+    const match = series?.find((s) => sameName(s.name, name))
+    onChange(match
+      ? { newSeriesName: name, newSeriesType: match.type, newSeriesCustomDistanceMeters: match.customDistanceMeters }
+      : { newSeriesName: name, newSeriesType: type, newSeriesCustomDistanceMeters: custom })
+  }
 
   // Straight into typing when "New event" is picked
   useEffect(() => {
@@ -64,7 +78,7 @@ export const SeriesPicker = ({ series, choice, onChange, suggestName = '', curre
                 {s.name}
               </div>
               <div style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary, marginTop: 2 }}>
-                {s.id === currentId
+                {eventTypeLabel(s.type, s.customDistanceMeters, useMetric)} · {s.id === currentId
                   ? 'Current event'
                   : `${s.runCount} ${s.runCount === 1 ? 'run' : 'runs'}${s.bestSeconds !== null ? ` · best ${fmtDuration(s.bestSeconds)}` : ''}`}
               </div>
@@ -82,7 +96,7 @@ export const SeriesPicker = ({ series, choice, onChange, suggestName = '', curre
           onClick={() => {
             if (isNew) return
             hapticLight()
-            onChange({ newSeriesName: suggestName })
+            setNew(suggestName, null, null)
           }}
           style={row(0)}
         >
@@ -98,8 +112,8 @@ export const SeriesPicker = ({ series, choice, onChange, suggestName = '', curre
           <div style={{ padding: '0 16px 14px' }}>
             <input
               ref={inputRef}
-              value={choice?.newSeriesName ?? ''}
-              onChange={(e) => onChange({ newSeriesName: e.target.value })}
+              value={newChoice?.newSeriesName ?? ''}
+              onChange={(e) => setNew(e.target.value)}
               placeholder="e.g. Akron Marathon"
               maxLength={120}
               style={{
@@ -107,7 +121,7 @@ export const SeriesPicker = ({ series, choice, onChange, suggestName = '', curre
                 boxSizing:    'border-box',
                 padding:      '12px 14px',
                 borderRadius: 12,
-                border:       `1px solid ${choice?.newSeriesName?.trim() ? 'rgba(200,249,78,0.35)' : C.hairline}`,
+                border:       `1px solid ${newChoice?.newSeriesName.trim() ? 'rgba(200,249,78,0.35)' : C.hairline}`,
                 background:   C.elevated,
                 outline:      'none',
                 fontFamily:   F.ui,
@@ -115,6 +129,23 @@ export const SeriesPicker = ({ series, choice, onChange, suggestName = '', curre
                 color:        C.textPrimary,
               }}
             />
+            {sameAs ? (
+              <p style={{ fontFamily: F.ui, fontSize: 12, color: C.textSecondary, margin: '8px 0 0', lineHeight: 1.45 }}>
+                You already have an event called {sameAs.name}, so this run will go there.
+              </p>
+            ) : (
+              <div style={{ marginTop: 14 }}>
+                <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: '0 0 8px' }}>
+                  Type
+                </p>
+                <EventTypePicker
+                  type={newChoice?.newSeriesType ?? null}
+                  customMeters={newChoice?.newSeriesCustomDistanceMeters ?? null}
+                  useMetric={useMetric}
+                  onChange={(type, custom) => setNew(newChoice?.newSeriesName ?? '', type, custom)}
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

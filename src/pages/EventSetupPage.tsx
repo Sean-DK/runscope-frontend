@@ -16,7 +16,7 @@ import { RadioDot } from '../shared/components/RadioDot'
 import { seriesApi } from '../features/series/api'
 import { SeriesChoice, SeriesSummary } from '../features/series/types'
 import { SeriesPicker } from '../features/series/components/SeriesPicker'
-import { choiceIsValid, choiceName, fmtDuration, sameName } from '../features/series/format'
+import { choiceIsValid, choiceName, cleanChoice, eventTypeLabel, fmtDuration, sameName } from '../features/series/format'
 
 const formatDistance = (meters: number, useMetric: boolean): string =>
   useMetric
@@ -827,7 +827,7 @@ export const EventSetupPage = () => {
     }
     if (!suggestedName) return
     const match = seriesList.find((s) => sameName(s.name, suggestedName))
-    setSeriesChoice(match ? { seriesId: match.id } : { newSeriesName: suggestedName })
+    setSeriesChoice(match ? { seriesId: match.id } : { newSeriesName: suggestedName, newSeriesType: null, newSeriesCustomDistanceMeters: null })
   }, [seriesList, seriesChoice, seriesParam, suggestedName])
 
   // Starting from an event, the route defaults to the one it was last run on
@@ -857,14 +857,14 @@ export const EventSetupPage = () => {
     ? myRoutes?.find((r) => r.id === pickRouteId) ?? null
     : isJoining && courseChoice === 'own' ? ownRoute : route
   const eventName = choiceName(seriesChoice, seriesList)
-  const canGo     = !!raceRoute && choiceIsValid(seriesChoice)
+  const canGo     = !!raceRoute && !!seriesChoice
+  // A new event still needs its type before the run can start
+  const needsType = !!seriesChoice && !choiceIsValid(seriesChoice)
 
   const handleStart = () => {
     const goals = { targetTimeSeconds, prTimeSeconds, paceStrategy: targetTimeSeconds ? paceStrategy : null }
     if (!choiceIsValid(seriesChoice)) return
-    const series: SeriesChoice = seriesChoice.seriesId
-      ? { seriesId: seriesChoice.seriesId }
-      : { newSeriesName: seriesChoice.newSeriesName!.trim() }
+    const series = cleanChoice(seriesChoice)
     if (groupCode) {
       joinGroup(groupCode, goals, ownRoute?.id, series)
     } else if (raceRoute) {
@@ -949,7 +949,7 @@ export const EventSetupPage = () => {
 
   if (step === 'event') {
     return (
-      <StepShell title="Which event?" subtitle="Gold splits are measured against your other runs in it" onBack={() => setStep('setup')}>
+      <StepShell title="Which event?" subtitle="Gold splits compare against your earlier runs of the same type" onBack={() => setStep('setup')}>
         <SeriesPicker
           series={seriesList}
           choice={seriesChoice}
@@ -1002,8 +1002,12 @@ export const EventSetupPage = () => {
       <EventCard
         name={eventName}
         detail={chosenSeries
-          ? `${chosenSeries.runCount} ${chosenSeries.runCount === 1 ? 'run' : 'runs'}${chosenSeries.bestSeconds !== null ? ` · best ${fmtDuration(chosenSeries.bestSeconds)}` : ''}`
-          : eventName ? 'New event' : 'Pick an event'}
+          ? `${eventTypeLabel(chosenSeries.type, chosenSeries.customDistanceMeters, useMetric)} · ${chosenSeries.runCount} ${chosenSeries.runCount === 1 ? 'run' : 'runs'}${chosenSeries.bestSeconds !== null ? ` · best ${fmtDuration(chosenSeries.bestSeconds)}` : ''}`
+          : !eventName ? 'Pick an event'
+          : seriesChoice && seriesChoice.seriesId === undefined && seriesChoice.newSeriesType && !needsType
+          ? `New event · ${eventTypeLabel(seriesChoice.newSeriesType, seriesChoice.newSeriesCustomDistanceMeters, useMetric)}`
+          : 'New event'}
+        warning={needsType ? 'Pick what type of event this is' : null}
         onChange={() => { hapticLight(); setStep('event') }}
       />
 
@@ -1082,7 +1086,7 @@ export const EventSetupPage = () => {
           onClick={() => {
             if (!canGo) return
             hapticMedium()
-            setStep('target')
+            setStep(needsType ? 'event' : 'target')
           }}
           disabled={!canGo}
           style={{
@@ -1098,12 +1102,12 @@ export const EventSetupPage = () => {
   )
 }
 
-const EventCard = ({ name, detail, onChange }: { name: string | null; detail: string; onChange: () => void }) => (
+const EventCard = ({ name, detail, warning, onChange }: { name: string | null; detail: string; warning: string | null; onChange: () => void }) => (
   <button
     onClick={onChange}
     style={{
       display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '14px 16px 14px 18px',
-      background: C.surface, borderRadius: 16, border: `1px solid ${C.hairline}`, cursor: 'pointer', textAlign: 'left',
+      background: C.surface, borderRadius: 16, border: `1px solid ${warning ? 'rgba(255,182,39,0.45)' : C.hairline}`, cursor: 'pointer', textAlign: 'left',
     }}
   >
     <div style={{ flex: 1, minWidth: 0 }}>
@@ -1114,6 +1118,7 @@ const EventCard = ({ name, detail, onChange }: { name: string | null; detail: st
         {name ?? 'Loading...'}
       </p>
       <p style={{ fontFamily: F.ui, fontSize: 12.5, color: C.textSecondary, margin: '3px 0 0' }}>{detail}</p>
+      {warning && <p style={{ fontFamily: F.ui, fontSize: 12.5, fontWeight: 600, color: C.amber, margin: '3px 0 0' }}>{warning}</p>}
     </div>
     <span style={{ flexShrink: 0, fontFamily: F.ui, fontSize: 13, fontWeight: 700, color: C.volt }}>Change</span>
   </button>
