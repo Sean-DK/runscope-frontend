@@ -117,6 +117,8 @@ export const useEventHost = () => {
   const handlePosition = useCallback(async (coords: GeolocationCoordinates) => {
     const { activeEvent } = store
     if (!activeEvent || activeEvent.status === 'Ended' || activeEvent.status === 'Cancelled') return
+    // The tracker's positions are the run's - the phone's would fight them
+    if (activeEvent.trackingSource === 'Tracker') return
 
     const position: [number, number] = [coords.longitude, coords.latitude]
 

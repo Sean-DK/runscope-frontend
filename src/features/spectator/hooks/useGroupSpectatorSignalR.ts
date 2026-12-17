@@ -7,6 +7,7 @@ import { useGroupSpectatorStore } from '../store/groupSpectatorStore'
 import { DEBOUNCE_MS } from './useSpectatorSignalR'
 import {
   buildSpectatorConnection,
+  LocationsBackfilledMessage,
   LocationUpdateMessage,
   SIGNALR_HUB_URL,
   StatusUpdateMessage,
@@ -65,6 +66,16 @@ export const useGroupSpectatorSignalR = (groupId: string | null) => {
       pendingRef.current.set(message.eventId, location)
       // Splits want every point, not just the one the debounce keeps
       useGroupSpectatorStore.getState().appendHistory(message.eventId, location)
+    })
+
+    // A runner's tracker sent points it held onto while it had no signal
+    connection.on('LocationsBackfilled', async (message: LocationsBackfilledMessage) => {
+      try {
+        const history = await eventsApi.getLocations(message.eventId)
+        if (!stopped) useGroupSpectatorStore.getState().setRunnerHistory(message.eventId, history)
+      } catch {
+        // Keep what we have
+      }
     })
 
     connection.on('StatusUpdate', (update: StatusUpdateMessage) => {

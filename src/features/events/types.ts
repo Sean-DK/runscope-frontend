@@ -65,7 +65,11 @@ export interface RaceEvent {
   targetTimeSeconds: number | null
   prTimeSeconds: number | null
   paceStrategy: PaceStrategy | null  // set whenever there's a target time
+  // Tracker: a linked GPS tracker reports positions and the server works them out
+  trackingSource?: TrackingSource
 }
+
+export type TrackingSource = 'Phone' | 'Tracker'
 
 // Buffered location point stored in IndexedDB when offline
 export interface BufferedLocation {

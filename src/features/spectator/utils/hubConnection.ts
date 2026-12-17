@@ -29,6 +29,11 @@ export interface GroupOpenedMessage {
   groupId: string
 }
 
+// A tracker's late points were slotted into the run's track
+export interface LocationsBackfilledMessage {
+  eventId: string
+}
+
 export interface RunnerJoinedMessage {
   eventId: string
 }

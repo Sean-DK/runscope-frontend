@@ -8,6 +8,7 @@ import { eventsApi } from '../../events/api'
 import {
   buildSpectatorConnection,
   GroupOpenedMessage,
+  LocationsBackfilledMessage,
   LocationUpdateMessage,
   SIGNALR_HUB_URL,
   StatusUpdateMessage,
@@ -134,6 +135,17 @@ export const useSpectatorSignalR = (eventId: string | null) => {
         bufferLocationUpdate(location)
         // Splits want every point, not just the one the debounce keeps
         useSpectatorStore.getState().appendHistory(location)
+      })
+
+      // A tracker sent points it held onto while it had no signal - refetch
+      // the track so the splits include them
+      connection.on('LocationsBackfilled', async (message: LocationsBackfilledMessage) => {
+        if (message.eventId && message.eventId !== eventId) return
+        try {
+          useSpectatorStore.getState().setHistory(await eventsApi.getLocations(eventId))
+        } catch {
+          // Keep what we have
+        }
       })
 
       connection.on('StatusUpdate', (update: StatusUpdateMessage) => {
