@@ -13,4 +13,8 @@ export interface Tracker {
   lastPosition:      [number, number] | null   // [lng, lat]
   batteryPercent:    number | null
   linkedAt:          string | null
+  // Whether it's been switched to frequent reports and no sleeping for a run
+  raceMode:          RaceMode
 }
+
+export type RaceMode = 'Off' | 'Starting' | 'On' | 'Stopping' | 'Failed'

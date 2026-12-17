@@ -1,9 +1,9 @@
 import { fetchClient } from '../../shared/utils/fetchClient'
-import { RaceEvent, RaceGoals, CancelReason, EventLocation } from './types'
+import { RaceEvent, RaceGoals, CancelReason, EventLocation, TrackingSource } from './types'
 import { SeriesChoice } from '../series/types'
 
 export const eventsApi = {
-  create: (routeId: string, goals: RaceGoals = {}, openToGroup = false, series?: SeriesChoice) =>
+  create: (routeId: string, goals: RaceGoals = {}, openToGroup = false, series?: SeriesChoice, trackingSource: TrackingSource = 'Phone') =>
     fetchClient<RaceEvent>('/api/events', {
       method: 'POST',
       body:   {
@@ -16,6 +16,7 @@ export const eventsApi = {
         newSeriesName: series?.newSeriesName ?? null,
         newSeriesType: series?.newSeriesType ?? null,
         newSeriesCustomDistanceMeters: series?.newSeriesCustomDistanceMeters ?? null,
+        trackingSource,
       },
     }
   ),

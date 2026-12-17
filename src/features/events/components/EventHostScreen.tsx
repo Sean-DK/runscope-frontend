@@ -5,7 +5,9 @@ import { EventCodeDisplay } from './EventCodeDisplay'
 import { CancelEventModal } from './CancelEventModal'
 import { GroupRaceCard } from './GroupRaceCard'
 import { ConfirmModal } from '../../../shared/components/ConfirmModal'
-import { useEventHost } from '../hooks/useEventHost'
+import { isTrackerRun, useEventHost } from '../hooks/useEventHost'
+import { useTrackerRun } from '../../trackers/hooks/useTrackerRun'
+import { TrackerStatusCard } from '../../trackers/components/TrackerStatusCard'
 import { useUnits } from '../../../shared/hooks/useUnits'
 import { CancelReason } from '../types'
 import { C, F, screenPad } from '../../../shared/ds'
@@ -77,6 +79,10 @@ export const EventHostScreen = () => {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const isNative = Capacitor.isNativePlatform()
+
+  // A tracker run gets its positions, start and finish from the server
+  const trackerRun = isTrackerRun(activeEvent)
+  const tracker    = useTrackerRun(trackerRun && !!activeEvent && activeEvent.status !== 'Ended' && activeEvent.status !== 'Cancelled')
 
   useEffect(() => {
     if (activeEvent?.status === 'Active') {
@@ -221,7 +227,9 @@ export const EventHostScreen = () => {
           width:        '100%',
         }}>
           <p style={{ fontFamily: F.ui, fontSize: 14, color: C.textSecondary, lineHeight: 1.55, margin: '0 0 12px' }}>
-            Head to the start line. Your timer starts automatically when you cross it.
+            {trackerRun
+              ? `Head to the start line. Your timer starts when your tracker sees you take off, running faster than ${useMetric ? '10 km/h' : '6 mph'}.`
+              : 'Head to the start line. Your timer starts automatically when you cross it.'}
           </p>
           {distToStart !== null && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
@@ -236,8 +244,12 @@ export const EventHostScreen = () => {
         </div>
       )}
 
-      {/* PWA warning - only shown when not running as native app */}
-      {!isNative && (
+      {/* The tracker's doing the tracking: how it's getting on */}
+      {trackerRun && <TrackerStatusCard tracker={tracker} />}
+
+      {/* PWA warning - only shown when not running as native app, and
+          only matters when the phone's doing the tracking */}
+      {!isNative && !trackerRun && (
         <div style={{
           display:      'flex',
           gap:          12,
@@ -389,7 +401,9 @@ export const EventHostScreen = () => {
       {showManualStartConfirm && (
         <ConfirmModal
           title="Start race manually?"
-          message="This will start your race timer right now, even though you haven't crossed the start line. Only do this if the automatic start didn't trigger."
+          message={trackerRun
+            ? "This will start your race timer right now, instead of waiting for your tracker to see you take off. Only do this if the automatic start didn't trigger."
+            : "This will start your race timer right now, even though you haven't crossed the start line. Only do this if the automatic start didn't trigger."}
           confirmLabel="Start now"
           onConfirm={handleManualStart}
           onCancel={() => setShowManualStartConfirm(false)}

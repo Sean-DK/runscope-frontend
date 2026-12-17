@@ -5,7 +5,9 @@ import { useUnits } from '../shared/hooks/useUnits'
 import { routesApi } from '../features/routes/api'
 import { Route } from '../features/routes/types'
 import { eventsApi } from '../features/events/api'
-import { PACE_STRATEGIES, PaceStrategy } from '../features/events/types'
+import { PACE_STRATEGIES, PaceStrategy, TrackingSource } from '../features/events/types'
+import { trackersApi } from '../features/trackers/api'
+import { Tracker } from '../features/trackers/types'
 import { splitUnitMeters } from '../features/spectator/utils/splits'
 import { groupsApi } from '../features/groups/api'
 import { GroupIcon } from '../features/events/components/GroupRaceCard'
@@ -476,6 +478,7 @@ const ConfirmStep = ({
   prTimeSeconds,
   paceStrategy,
   groupLabel,
+  tracking,
   useMetric,
   isStarting,
   error,
@@ -489,6 +492,7 @@ const ConfirmStep = ({
   prTimeSeconds:     number | null
   paceStrategy:      PaceStrategy
   groupLabel:        string | null
+  tracking:          TrackingSource | null   // null: no tracker linked, so no choice to show
   useMetric:         boolean
   isStarting:        boolean
   error:             string | null
@@ -506,12 +510,13 @@ const ConfirmStep = ({
       <SummaryRow label="Target time" value={targetTimeSeconds ? fmtTime(targetTimeSeconds) : '--'} highlight={!!targetTimeSeconds} />
       {targetTimeSeconds && <SummaryRow label="Pace strategy" value={`${paceStrategy} split`} highlight />}
       <SummaryRow label="Shared PR" value={prTimeSeconds ? fmtTime(prTimeSeconds) : '--'} highlight={!!prTimeSeconds} />
+      {tracking && <SummaryRow label="Tracked by" value={tracking === 'Tracker' ? 'GPS tracker' : 'Phone'} highlight={tracking === 'Tracker'} />}
     </div>
 
     {/* Info callout */}
     <div style={{ padding: '14px 16px', background: 'rgba(59,130,246,0.08)', borderRadius: 12, border: '1px solid rgba(59,130,246,0.2)' }}>
       <p style={{ fontFamily: F.ui, fontSize: 13, color: '#93c5fd', lineHeight: 1.6, margin: 0 }}>
-        Your run starts immediately so spectators can join. Your race clock won't start until you cross the start line.
+        Your run starts immediately so spectators can join. {clockStarts(tracking)}
       </p>
     </div>
 
@@ -576,6 +581,19 @@ const SummaryRow = ({ label, value, highlight }: { label: string; value: string;
     </span>
   </div>
 )
+
+// How the tracker's doing, so it's clear before relying on it
+const trackerNote = (t: Tracker): string => {
+  const parts = [`IMEI ending ${t.imei.slice(-4)}`]
+  if (t.batteryPercent !== null) parts.push(`battery ${t.batteryPercent}%`)
+  return ` ${parts.join(' · ')}.`
+}
+
+// When the race clock starts, for the info callouts
+const clockStarts = (tracking: TrackingSource | null) =>
+  tracking === 'Tracker'
+    ? 'Your race clock starts when your tracker sees you take off from the start line.'
+    : "Your race clock won't start until you cross the start line."
 
 // ── Group race toggle ──────────────────────────────────────
 const GroupToggle = ({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) => (
@@ -768,10 +786,14 @@ export const EventSetupPage = () => {
   // Starting from an event: the route they pick, defaulting to the one they ran it on last
   const [pickRouteId, setPickRouteId]           = useState<string | null>(null)
   const [routeTouched, setRouteTouched]         = useState(false)
+  // With a tracker linked, the run can be tracked by it instead of the phone
+  const [tracker, setTracker]                   = useState<Tracker | null>(null)
+  const [trackingSource, setTrackingSource]     = useState<TrackingSource>('Phone')
 
   useEffect(() => {
     const loadPrs = fetchClient<PersonalRecord[]>('/api/users/me/prs').catch(() => [])
     seriesApi.list().then(setSeriesList).catch(() => setSeriesList([]))
+    trackersApi.mine().then(setTracker).catch(() => setTracker(null))
 
     if (seriesParam) {
       Promise.all([routesApi.getAll(), loadPrs])
@@ -861,14 +883,18 @@ export const EventSetupPage = () => {
   // A new event still needs its type before the run can start
   const needsType = !!seriesChoice && !choiceIsValid(seriesChoice)
 
+  // Only a confirmed tracker can track a run
+  const hasTracker = tracker?.status === 'Linked'
+  const tracking: TrackingSource | null = hasTracker ? trackingSource : null
+
   const handleStart = () => {
     const goals = { targetTimeSeconds, prTimeSeconds, paceStrategy: targetTimeSeconds ? paceStrategy : null }
     if (!choiceIsValid(seriesChoice)) return
     const series = cleanChoice(seriesChoice)
     if (groupCode) {
-      joinGroup(groupCode, goals, ownRoute?.id, series)
+      joinGroup(groupCode, goals, ownRoute?.id, series, tracking ?? 'Phone')
     } else if (raceRoute) {
-      startEvent(raceRoute.id, goals, openToGroup, series)
+      startEvent(raceRoute.id, goals, openToGroup, series, tracking ?? 'Phone')
     }
   }
 
@@ -936,6 +962,7 @@ export const EventSetupPage = () => {
         prTimeSeconds={prTimeSeconds}
         paceStrategy={paceStrategy}
         groupLabel={groupLabel}
+        tracking={tracking}
         useMetric={useMetric}
         isStarting={isStarting}
         error={error}
@@ -1069,14 +1096,34 @@ export const EventSetupPage = () => {
         </div>
       )}
 
+      {hasTracker && tracker && (
+        <div role="radiogroup" aria-label="Tracked by" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <p style={{ fontFamily: F.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: C.textTertiary, margin: 0 }}>
+            Tracked by
+          </p>
+          <CourseOption
+            selected={trackingSource === 'Phone'}
+            title="Phone"
+            detail="Carry your phone. The clock starts as you cross the start line."
+            onClick={() => setTrackingSource('Phone')}
+          />
+          <CourseOption
+            selected={trackingSource === 'Tracker'}
+            title="GPS tracker"
+            detail={`Leave your phone behind. The clock starts when you take off from the start line.${trackerNote(tracker)}`}
+            onClick={() => setTrackingSource('Tracker')}
+          />
+        </div>
+      )}
+
       {/* Info callout */}
       <div style={{ padding: '14px 16px', background: 'rgba(59,130,246,0.08)', borderRadius: 12, border: '1px solid rgba(59,130,246,0.2)' }}>
         <p style={{ fontFamily: F.ui, fontSize: 13, color: '#93c5fd', lineHeight: 1.6, margin: 0 }}>
           {!isJoining
-            ? "Your run starts immediately so spectators can join. Your race clock won't start until you cross the start line."
+            ? `Your run starts immediately so spectators can join. ${clockStarts(tracking)}`
             : courseChoice === 'own'
-            ? "You'll get your own run code. Spectators see everyone on one map, each on their own course. Your race clock won't start until you cross the start line."
-            : "You'll get your own run code, and the course will be saved to your routes. Your race clock won't start until you cross the start line."}
+            ? `You'll get your own run code. Spectators see everyone on one map, each on their own course. ${clockStarts(tracking)}`
+            : `You'll get your own run code, and the course will be saved to your routes. ${clockStarts(tracking)}`}
         </p>
       </div>
 

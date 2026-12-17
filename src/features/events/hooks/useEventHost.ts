@@ -6,7 +6,7 @@ import { useOfflineBuffer } from './useOfflineBuffer'
 import { eventsApi } from '../api'
 import { groupsApi } from '../../groups/api'
 import { ApiError, apiErrorMessage } from '../../../shared/utils/fetchClient'
-import { CancelReason, EventLocation, RaceGoals } from '../types'
+import { CancelReason, EventLocation, RaceEvent, RaceGoals, TrackingSource } from '../types'
 import { SeriesChoice } from '../../series/types'
 import { getOrderedRouteCoordinates, projectDistanceAlongRoute } from '../../routes/utils/routeGeometry'
 import { Capacitor } from '@capacitor/core'
@@ -14,6 +14,10 @@ import { Haptics } from '@capacitor/haptics'
 import { debugLog } from '../../../shared/utils/debugLog.ts'
 
 const MILE_IN_METERS = 1609.344
+
+// A tracker run's positions come from the tracker, worked out on the server:
+// the phone's GPS isn't used at all
+export const isTrackerRun = (event: RaceEvent | null | undefined) => event?.trackingSource === 'Tracker'
 const FINISH_DISTANCE_THRESHOLD = 0.98
 
 interface PaceTracker {
@@ -118,7 +122,7 @@ export const useEventHost = () => {
     const { activeEvent } = store
     if (!activeEvent || activeEvent.status === 'Ended' || activeEvent.status === 'Cancelled') return
     // The tracker's positions are the run's - the phone's would fight them
-    if (activeEvent.trackingSource === 'Tracker') return
+    if (isTrackerRun(activeEvent)) return
 
     const position: [number, number] = [coords.longitude, coords.latitude]
 
@@ -200,7 +204,7 @@ export const useEventHost = () => {
   }, [store, startGeofence, finishGeofence, offlineBuffer])
 
   useEffect(() => {
-    if (store.activeEvent &&
+    if (store.activeEvent && !isTrackerRun(store.activeEvent) &&
         (store.activeEvent.status === 'Pending' ||
          store.activeEvent.status === 'Active')) {
       locationService.start(handlePosition)
@@ -228,7 +232,7 @@ export const useEventHost = () => {
         debugLog(`rehydrateActiveEvent() - resuming from ${last.distanceFromStart.toFixed(1)}m`)
       }
 
-      if (event.status === 'Pending' || event.status === 'Active') {
+      if (!isTrackerRun(event) && (event.status === 'Pending' || event.status === 'Active')) {
         locationService.start(handlePosition)
       }
 
@@ -254,16 +258,17 @@ export const useEventHost = () => {
     goals: RaceGoals = {},
     openToGroup = false,
     series?: SeriesChoice,
+    trackingSource: TrackingSource = 'Phone',
   ) => {
     store.setStarting(true)
     store.setError(null)
     setCanResume(false)
     try {
-      const event = await eventsApi.create(routeId, goals, openToGroup, series)
+      const event = await eventsApi.create(routeId, goals, openToGroup, series, trackingSource)
       debugLog(`startEvent() called - event Id is ${event.id}`)
       store.setActiveEvent(event)
       resetDistanceTracking()
-      locationService.start(handlePosition)
+      if (!isTrackerRun(event)) locationService.start(handlePosition)
     } catch (err) {
       store.setError(apiErrorMessage(err, 'Failed to start run. Please try again.'))
       await checkForOngoingEvent(err)
@@ -273,16 +278,16 @@ export const useEventHost = () => {
   }, [store, handlePosition])
 
   // Join someone else's group race - creates our own event on their course
-  const joinGroup = useCallback(async (eventCode: string, goals: RaceGoals = {}, routeId?: string, series?: SeriesChoice) => {
+  const joinGroup = useCallback(async (eventCode: string, goals: RaceGoals = {}, routeId?: string, series?: SeriesChoice, trackingSource: TrackingSource = 'Phone') => {
     store.setStarting(true)
     store.setError(null)
     setCanResume(false)
     try {
-      const event = await groupsApi.join(eventCode, goals, routeId, series)
+      const event = await groupsApi.join(eventCode, goals, routeId, series, trackingSource)
       debugLog(`joinGroup() called - joined ${eventCode}, event Id is ${event.id}`)
       store.setActiveEvent(event)
       resetDistanceTracking()
-      locationService.start(handlePosition)
+      if (!isTrackerRun(event)) locationService.start(handlePosition)
     } catch (err) {
       store.setError(apiErrorMessage(err, 'Failed to join the group race. Please try again.'))
       await checkForOngoingEvent(err)
