@@ -19,6 +19,7 @@ const DISTANCES: { key: string; label: string }[] = [
   { key: 'FiveK',        label: '5K' },
   { key: 'FiveMile',     label: '5 Mile' },
   { key: 'TenK',         label: '10K' },
+  { key: 'TenMile',      label: '10 Mile' },
   { key: 'HalfMarathon', label: 'Half Marathon' },
   { key: 'Marathon',     label: 'Marathon' },
 ]

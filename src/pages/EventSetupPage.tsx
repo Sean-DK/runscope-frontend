@@ -41,6 +41,7 @@ const PR_LABELS: Record<string, string> = {
   FiveK:        '5K',
   FiveMile:     '5 Mile',
   TenK:         '10K',
+  TenMile:      '10 Mile',
   HalfMarathon: 'Half Marathon',
   Marathon:     'Marathon',
 }
