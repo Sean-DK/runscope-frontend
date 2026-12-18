@@ -512,18 +512,6 @@ export const YouPage = () => {
           style={{ marginBottom: 10 }}
         />
 
-        {recordsTab === 'bpt' && (
-          <p style={{
-            fontFamily: F.ui,
-            fontSize:   13,
-            lineHeight: 1.5,
-            color:      C.textSecondary,
-            margin:     '0 2px 8px',
-          }}>
-            Best possible time: your fastest {useMiles ? 'mile' : 'kilometer'} split from any run of that distance, held the whole way.
-          </p>
-        )}
-
         {recordsTab === 'bpt' && BPT_DISTANCES.map(({ type, label, meters }) => {
           const bpt = getBpt(type, meters)
           return <TimeRow key={type} label={label} seconds={bpt} />
