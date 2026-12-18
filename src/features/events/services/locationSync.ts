@@ -5,7 +5,8 @@ import { debugLog } from '../../../shared/utils/debugLog'
 
 // Gets the runner's GPS points to the server. Every point goes into a queue
 // (kept in memory, and in IndexedDB so a closed app doesn't lose it) and the
-// queue is sent in batches. A point that can't be sent never holds up the
+// queue is sent in batches, one at a time, each with a time limit so a hung
+// request can't stall the queue. A point that can't be sent never holds up the
 // ones after it: the whole backlog goes the next time anything gets through,
 // and the server slots late points into place, even after the finish.
 
@@ -106,8 +107,13 @@ const sendAll = async () => {
       .slice(0, BATCH_SIZE)
 
     try {
+      const sentAt = Date.now()
       await eventsApi.pushLocations(eventId, batch.map((i) => i.location))
       forget(batch)
+      if (batch.length > 1) {
+        const behind = Math.round((sentAt - timeOf(batch[0])) / 1000)
+        debugLog(`Sent ${batch.length} queued point(s), oldest ${behind}s behind, in ${Date.now() - sentAt}ms`)
+      }
       retryDelay = MIN_RETRY_MS
       nextTryAt  = 0
     } catch (err) {
@@ -116,7 +122,8 @@ const sendAll = async () => {
         forget(batch)
         continue
       }
-      debugLog(`Location upload failed - ${queue.length} point(s) waiting, retrying in ${retryDelay / 1000}s`)
+      const why = err instanceof Error ? err.message : String(err)
+      debugLog(`Location upload failed (${why}) - ${queue.length} point(s) waiting, retrying in ${retryDelay / 1000}s`)
       scheduleRetry()
       return
     }

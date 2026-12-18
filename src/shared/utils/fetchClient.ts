@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
+export const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -49,3 +49,22 @@ export const apiErrorMessage = (err: unknown, fallback: string): string => {
     return err.message.trim().startsWith('<') ? fallback : err.message
   }
 }
+
+export class TimeoutError extends Error {
+  constructor(ms: number) {
+    super(`No answer after ${ms / 1000}s`)
+    this.name = 'TimeoutError'
+  }
+}
+
+// Rejects if the promise hasn't settled in time. The work itself carries on
+// (native requests can't be cancelled); its result is just no longer waited for.
+export const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new TimeoutError(ms)), ms)
+    promise.then(
+      (v) => { clearTimeout(timer); resolve(v) },
+      (e) => { clearTimeout(timer); reject(e) },
+    )
+  })
+
