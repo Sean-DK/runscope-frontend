@@ -74,15 +74,18 @@ export const eventsApi = {
     })
   },
 
-  pushLocation: async (id: string, location: EventLocation): Promise<void> => {
-    await fetchClient(`/api/events/${id}/locations`, {
+  // Any number of points, in any order - the server files each by its time
+  pushLocations: async (id: string, locations: EventLocation[]): Promise<void> => {
+    await fetchClient(`/api/events/${id}/locations/batch`, {
       method: 'POST',
       body: {
-        coordinates: location.coordinates,
-        distanceFromStart: location.distanceFromStart,
-        currentPaceSecondsPerMile: location.currentPaceSecondsPerMile,
-        averagePaceSecondsPerMile: location.averagePaceSecondsPerMile,
-        timestamp: location.timestamp,
+        locations: locations.map((l) => ({
+          coordinates: l.coordinates,
+          distanceFromStart: l.distanceFromStart,
+          currentPaceSecondsPerMile: l.currentPaceSecondsPerMile,
+          averagePaceSecondsPerMile: l.averagePaceSecondsPerMile,
+          timestamp: l.timestamp,
+        })),
       },
     })
   },

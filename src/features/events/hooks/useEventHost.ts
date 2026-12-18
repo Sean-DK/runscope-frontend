@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useEventStore } from '../store/eventStore'
 import { locationService } from '../services/locationService.ts'
 import { useGeofence } from './useGeofence'
-import { useOfflineBuffer } from './useOfflineBuffer'
+import { locationSync } from '../services/locationSync'
 import { eventsApi } from '../api'
 import { groupsApi } from '../../groups/api'
 import { ApiError, apiErrorMessage } from '../../../shared/utils/fetchClient'
@@ -25,16 +25,9 @@ export const useEventHost = () => {
   const store = useEventStore()
   const paceHistoryRef  = useRef<PaceTracker[]>([])
   const maxDistanceRef  = useRef<number>(0)
-  const offlineBuffer   = useOfflineBuffer(store.activeEvent?.id ?? '')
   const finishGeofenceResetRef = useRef<(() => void) | null>(null)
   // Set when starting/joining was refused because a race is already in progress
   const [canResume, setCanResume] = useState(false)
-
-  useEffect(() => {
-    const handleOnline = () => offlineBuffer.flushBuffer()
-    window.addEventListener('online', handleOnline)
-    return () => window.removeEventListener('online', handleOnline)
-  }, [offlineBuffer])
 
   const startLineCoords  = store.activeEvent?.route.waypoints[0]?.coordinates
   const finishLineCoords = store.activeEvent?.route.waypoints[
@@ -114,7 +107,7 @@ export const useEventHost = () => {
     await eventsApi.updateStatus(store.activeEvent.id, 'Active', { startedAt: timestamp })
   }, [store])
 
-  const handlePosition = useCallback(async (coords: GeolocationCoordinates) => {
+  const handlePosition = useCallback((coords: GeolocationCoordinates) => {
     const { activeEvent } = store
     if (!activeEvent || activeEvent.status === 'Ended' || activeEvent.status === 'Cancelled') return
 
@@ -178,24 +171,10 @@ export const useEventHost = () => {
 
     store.updateLastLocation(location)
 
-    if (navigator.onLine) {
-      try {
-        // Send anything buffered while offline first. The server ignores points
-        // older than the newest one it has, so pushing this one first would
-        // cause every buffered point to be thrown away.
-        const caughtUp = await offlineBuffer.flushBuffer()
-        if (caughtUp) {
-          await eventsApi.pushLocation(activeEvent.id, location)
-        } else {
-          await offlineBuffer.bufferLocation(location)
-        }
-      } catch {
-        await offlineBuffer.bufferLocation(location)
-      }
-    } else {
-      await offlineBuffer.bufferLocation(location)
-    }
-  }, [store, startGeofence, finishGeofence, offlineBuffer])
+    // Queued rather than sent directly, so a point that can't go out right
+    // now (no signal, app in the background) follows once one gets through
+    locationSync.enqueue(activeEvent.id, location)
+  }, [store, startGeofence, finishGeofence])
 
   useEffect(() => {
     if (store.activeEvent &&
@@ -311,6 +290,9 @@ export const useEventHost = () => {
     try {
       debugLog(`endEvent() called - event Id is ${activeEvent.id}`)
       const endedAt = new Date().toISOString()
+      // Give any queued points a moment to land first, so spectators see the
+      // whole run. Anything still waiting is sent later and slotted in.
+      await Promise.race([locationSync.flush(true), new Promise((r) => setTimeout(r, 3000))])
       await eventsApi.updateStatus(activeEvent.id, 'Ended', { endedAt })
       locationService.stop()
       store.clearActiveEvent()

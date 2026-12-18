@@ -5,6 +5,8 @@ import { Capacitor } from '@capacitor/core'
 import { useAuth } from './features/auth/hooks/useAuth'
 import { deepLinkPath } from './features/auth/appSignIn'
 import { useActiveEventRedirect } from './features/events/hooks/useActiveEventRedirect'
+import { locationSync } from './features/events/services/locationSync'
+import { useAuthStore } from './features/auth/store/authStore'
 import { AppLayout } from './shared/components/AppLayout'
 import { HomePage } from './pages/HomePage'
 import { SignInPage } from './pages/SignInPage'
@@ -33,6 +35,7 @@ import { HapticsTestPage } from './pages/HapticsTestPage'
 const AppRoutes = () => {
   const navigate = useNavigate()
   const { checkSession } = useAuth()
+  const isSignedIn = useAuthStore((state) => state.isSignedIn)
 
   // Puts the runner back into a race still in progress once they're signed in
   useActiveEventRedirect()
@@ -40,6 +43,11 @@ const AppRoutes = () => {
   useEffect(() => {
     checkSession()
   }, [])
+
+  // Sends any GPS points that didn't make it to the server last time
+  useEffect(() => {
+    if (isSignedIn) locationSync.start()
+  }, [isSignedIn])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
