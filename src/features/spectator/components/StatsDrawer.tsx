@@ -6,6 +6,7 @@ import { hapticLight } from '../../../shared/utils/haptics'
 import { Split, bestPossibleSeconds, computeSplits, flaggedSplitIndexes, goldSplitIndexes, pacePlanFor, splitUnitMeters } from '../utils/splits'
 import { recordFor, useSplitRecords } from '../../series/hooks/useSplitRecords'
 import { SplitsList } from './SplitsList'
+import { PillTabs } from '../../../shared/components/PillTabs'
 import { GoldSplitInfo, goldSplitMessage } from './GoldSplitInfo'
 
 const MILE = 1609.344
@@ -501,51 +502,12 @@ const StatCard = ({ label, value, highlight }: { label: string; value: string; h
   </div>
 )
 const PanelTabs = ({ tab, onChange }: { tab: 'stats' | 'splits'; onChange: (tab: 'stats' | 'splits') => void }) => (
-  <div
-    onClick={(e) => e.stopPropagation()}
-    role="tablist"
-    style={{
-      display:      'flex',
-      gap:          4,
-      margin:       `14px ${screenPad}px 0`,
-      padding:      3,
-      borderRadius: 100,
-      background:   C.surface,
-      border:       `1px solid ${C.hairline}`,
-      cursor:       'default',
-    }}
-  >
-    {(['stats', 'splits'] as const).map((t) => {
-      const selected = t === tab
-      return (
-        <button
-          key={t}
-          role="tab"
-          aria-selected={selected}
-          onClick={() => {
-            if (selected) return
-            hapticLight()
-            onChange(t)
-          }}
-          style={{
-            flex:         1,
-            padding:      '7px 0',
-            borderRadius: 100,
-            border:       'none',
-            background:   selected ? C.voltSoft : 'transparent',
-            color:        selected ? C.volt : C.textSecondary,
-            fontFamily:   F.ui,
-            fontSize:     13,
-            fontWeight:   700,
-            cursor:       'pointer',
-            transition:   'background .15s, color .15s',
-          }}
-        >
-          {t === 'stats' ? 'Stats' : 'Splits'}
-        </button>
-      )
-    })}
-  </div>
+  <PillTabs
+    tabs={[{ value: 'stats', label: 'Stats' }, { value: 'splits', label: 'Splits' }]}
+    tab={tab}
+    onChange={onChange}
+    style={{ margin: `14px ${screenPad}px 0` }}
+  />
 )
 
 const ReplayButton = ({ onClick }: { onClick: () => void }) => (

@@ -5,6 +5,7 @@ import { UnitPreference } from '../features/auth/types'
 import { C, F, screenPad } from '../shared/ds'
 import { useEffect, useState } from 'react'
 import { fetchClient } from '../shared/utils/fetchClient'
+import { PillTabs } from '../shared/components/PillTabs'
 
 // ── Types ──────────────────────────────────────────────────
 interface PersonalRecord {
@@ -21,6 +22,28 @@ const DISTANCES: { key: string; label: string }[] = [
   { key: 'HalfMarathon', label: 'Half Marathon' },
   { key: 'Marathon',     label: 'Marathon' },
 ]
+
+// Fastest full split in any run of a distance, per unit
+interface BestSplits {
+  type:             string
+  mileSeconds:      number | null
+  kilometerSeconds: number | null
+}
+
+const MILE_METERS = 1609.344
+
+// Best possible times are worked out for every standard distance an event can be
+const BPT_DISTANCES: { type: string; label: string; meters: number }[] = [
+  { type: 'OneMile',      label: '1 Mile',        meters: MILE_METERS },
+  { type: 'FiveK',        label: '5K',            meters: 5000 },
+  { type: 'FiveMile',     label: '5 Mile',        meters: 5 * MILE_METERS },
+  { type: 'TenK',         label: '10K',           meters: 10000 },
+  { type: 'TenMile',      label: '10 Mile',       meters: 10 * MILE_METERS },
+  { type: 'HalfMarathon', label: 'Half Marathon', meters: 21097.5 },
+  { type: 'FullMarathon', label: 'Marathon',      meters: 42195 },
+]
+
+type RecordsTab = 'prs' | 'bpt'
 
 const fmtTime = (seconds: number): string => {
   const h   = Math.floor(seconds / 3600)
@@ -272,10 +295,24 @@ export const YouPage = () => {
   const setUser = useAuthStore((state) => state.setUser)
   const [prs, setPrs] = useState<PersonalRecord[]>([])
   const [editingDistance, setEditingDistance] = useState<{ key: string; label: string } | null>(null)
+  const [recordsTab, setRecordsTab] = useState<RecordsTab>('prs')
+  const [bestSplits, setBestSplits] = useState<BestSplits[]>([])
 
   useEffect(() => {
     fetchClient<PersonalRecord[]>('/api/users/me/prs').then(setPrs).catch(() => {})
+    fetchClient<BestSplits[]>('/api/users/me/best-splits').then(setBestSplits).catch(() => {})
   }, [])
+
+  const useMiles = (user?.unitPreference ?? 'Miles') === 'Miles'
+
+  // The whole distance at the fastest split ever run in it, like a finished
+  // run's best possible time in the splits tray
+  const getBpt = (type: string, meters: number): number | null => {
+    const best = bestSplits.find((b) => b.type === type)
+    const gold = useMiles ? best?.mileSeconds : best?.kilometerSeconds
+    if (gold === null || gold === undefined) return null
+    return Math.round(gold * meters / (useMiles ? MILE_METERS : 1000))
+  }
 
   const initials = user?.name
     ? user.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
@@ -465,10 +502,34 @@ export const YouPage = () => {
           color:         C.textTertiary,
           margin:        '0 0 8px',
         }}>
-          Personal Records
+          Records
         </p>
 
-        {DISTANCES.map(({ key, label }) => {
+        <PillTabs
+          tabs={[{ value: 'prs', label: 'PRs' }, { value: 'bpt', label: 'BPT' }]}
+          tab={recordsTab}
+          onChange={setRecordsTab}
+          style={{ marginBottom: 10 }}
+        />
+
+        {recordsTab === 'bpt' && (
+          <p style={{
+            fontFamily: F.ui,
+            fontSize:   13,
+            lineHeight: 1.5,
+            color:      C.textSecondary,
+            margin:     '0 2px 8px',
+          }}>
+            Best possible time: your fastest {useMiles ? 'mile' : 'kilometer'} split from any run of that distance, held the whole way.
+          </p>
+        )}
+
+        {recordsTab === 'bpt' && BPT_DISTANCES.map(({ type, label, meters }) => {
+          const bpt = getBpt(type, meters)
+          return <TimeRow key={type} label={label} seconds={bpt} />
+        })}
+
+        {recordsTab === 'prs' && DISTANCES.map(({ key, label }) => {
           const pr = getPr(key)
           return (
             <SettingRow
@@ -603,4 +664,33 @@ const SettingRow = ({
       </div>
     )}
   </button>
+)
+
+// A time that's only shown, not edited
+const TimeRow = ({ label, seconds }: { label: string; seconds: number | null }) => (
+  <div style={{
+    display:        'flex',
+    alignItems:     'center',
+    justifyContent: 'space-between',
+    width:          '100%',
+    boxSizing:      'border-box',
+    padding:        '14px 16px',
+    borderRadius:   14,
+    border:         `1px solid ${C.hairline}`,
+    background:     C.surface,
+    gap:            12,
+  }}>
+    <span style={{ fontFamily: F.ui, fontSize: 15, fontWeight: 500, color: C.textPrimary, flex: 1 }}>
+      {label}
+    </span>
+    <span style={{
+      fontFamily:         F.display,
+      fontSize:           15,
+      fontWeight:         600,
+      fontVariantNumeric: 'tabular-nums',
+      color:              seconds !== null ? C.volt : C.textTertiary,
+    }}>
+      {seconds !== null ? fmtTime(seconds) : '--'}
+    </span>
+  </div>
 )
