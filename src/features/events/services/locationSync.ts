@@ -3,18 +3,29 @@ import { eventsApi } from '../api'
 import { ApiError } from '../../../shared/utils/fetchClient'
 import { debugLog } from '../../../shared/utils/debugLog'
 
-// Gets the runner's GPS points to the server. Every point goes into a queue
-// (kept in memory, and in IndexedDB so a closed app doesn't lose it) and the
-// queue is sent in batches, one at a time, each with a time limit so a hung
-// request can't stall the queue. A point that can't be sent never holds up the
-// ones after it: the whole backlog goes the next time anything gets through,
-// and the server slots late points into place, even after the finish.
+// Gets the runner's GPS points to the server.
+//
+// Live: every point is sent the moment it's recorded, on its own request,
+// never waiting on anything else. A request that fails or hangs only costs
+// that one point; the next one a few seconds later still gets through, so
+// spectators' dot keeps moving.
+//
+// Backlog: a point that doesn't make it stays queued (in memory, and in
+// IndexedDB so a closed app doesn't lose it) and is sent in batches in the
+// background: after the next live point gets through, on a timer, and when
+// the app comes back or regains signal. The server files late points by
+// their own time, so replays and splits fill in without moving the dot.
 
 const DB_NAME    = 'runscope'
 const STORE_NAME = 'locationBuffer'
 const DB_VERSION = 1
 
 const BATCH_SIZE     = 200
+// A live point that hasn't got an answer by now joins the backlog. This also
+// bounds how many live requests can be out at once on a dead connection
+// (one per GPS update for this long), so there's no separate cap: a cap
+// would hold back the first good points once the connection came back.
+const LIVE_TIMEOUT_MS = 12_000
 const MIN_RETRY_MS   = 2_000
 const MAX_RETRY_MS   = 15_000
 // Points this old are given up on rather than retried forever
@@ -75,6 +86,9 @@ let draining: Promise<void> | null = null
 let retryDelay  = MIN_RETRY_MS
 let nextTryAt   = 0
 let retryTimer: ReturnType<typeof setTimeout> | null = null
+// Points being sent live right now: the backlog leaves these alone
+const inFlight = new Set<string>()
+let liveFailing = false
 
 const timeOf = (item: BufferedLocation) => Date.parse(item.location.timestamp)
 
@@ -94,14 +108,17 @@ const scheduleRetry = () => {
   retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS)
 }
 
-const sendAll = async () => {
-  while (queue.length > 0) {
-    const stale = queue.filter((i) => Date.now() - timeOf(i) > MAX_AGE_MS)
-    if (stale.length > 0) forget(stale)
-    if (queue.length === 0) break
+const waiting = () => queue.filter((i) => !inFlight.has(i.id))
 
-    const eventId = queue[0].eventId
-    const batch = queue
+const sendAll = async () => {
+  while (waiting().length > 0) {
+    const stale = waiting().filter((i) => Date.now() - timeOf(i) > MAX_AGE_MS)
+    if (stale.length > 0) forget(stale)
+    const ready = waiting()
+    if (ready.length === 0) break
+
+    const eventId = ready[0].eventId
+    const batch = ready
       .filter((i) => i.eventId === eventId)
       .sort((a, b) => timeOf(a) - timeOf(b))
       .slice(0, BATCH_SIZE)
@@ -112,7 +129,7 @@ const sendAll = async () => {
       forget(batch)
       if (batch.length > 1) {
         const behind = Math.round((sentAt - timeOf(batch[0])) / 1000)
-        debugLog(`Sent ${batch.length} queued point(s), oldest ${behind}s behind, in ${Date.now() - sentAt}ms`)
+        debugLog(`Caught up ${batch.length} point(s), oldest ${behind}s behind, in ${Date.now() - sentAt}ms`)
       }
       retryDelay = MIN_RETRY_MS
       nextTryAt  = 0
@@ -123,7 +140,7 @@ const sendAll = async () => {
         continue
       }
       const why = err instanceof Error ? err.message : String(err)
-      debugLog(`Location upload failed (${why}) - ${queue.length} point(s) waiting, retrying in ${retryDelay / 1000}s`)
+      debugLog(`Catch-up upload failed (${why}) - ${waiting().length} point(s) waiting, retrying in ${retryDelay / 1000}s`)
       scheduleRetry()
       return
     }
@@ -160,10 +177,10 @@ export const locationSync = {
     void locationSync.flush(true)
   },
 
-  // Queues a point and sends it straight away if the server's reachable.
-  // Doesn't wait on navigator.onLine: it isn't reliable in a backgrounded
-  // app, and trying is the only real test.
-  enqueue(eventId: string, location: EventLocation) {
+  // Sends a point straight away, on its own. If it doesn't get through it
+  // joins the backlog. Doesn't wait on navigator.onLine: it isn't reliable
+  // in a backgrounded app, and trying is the only real test.
+  send(eventId: string, location: EventLocation) {
     const item: BufferedLocation = {
       id:       crypto.randomUUID(),
       eventId,
@@ -172,11 +189,36 @@ export const locationSync = {
     }
     queue.push(item)
     dbPut(item).catch((err) => console.error('Could not save location:', err))
-    void locationSync.flush()
+
+    inFlight.add(item.id)
+    eventsApi.pushLocations(eventId, [location], LIVE_TIMEOUT_MS)
+      .then(() => {
+        inFlight.delete(item.id)
+        forget([item])
+        if (liveFailing) {
+          liveFailing = false
+          debugLog('Live location uploads working again')
+        }
+        // The connection's good, so send anything that's waiting
+        if (waiting().length > 0) void locationSync.flush(true)
+      })
+      .catch((err) => {
+        inFlight.delete(item.id)
+        if (isRejected(err)) {
+          forget([item])
+          return
+        }
+        if (!liveFailing) {
+          liveFailing = true
+          const why = err instanceof Error ? err.message : String(err)
+          debugLog(`Live location upload failed (${why}) - queuing until one gets through`)
+        }
+        void locationSync.flush()
+      })
   },
 
-  // Sends whatever's queued. Without `force`, waits out the current back-off
-  // so a dead connection isn't hit on every GPS update.
+  // Sends the backlog. Without `force`, waits out the current back-off so a
+  // dead connection isn't hit on every GPS update.
   flush(force = false): Promise<void> {
     if (draining) return draining
     if (!force && Date.now() < nextTryAt) return Promise.resolve()

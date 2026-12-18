@@ -171,9 +171,9 @@ export const useEventHost = () => {
 
     store.updateLastLocation(location)
 
-    // Queued rather than sent directly, so a point that can't go out right
-    // now (no signal, app in the background) follows once one gets through
-    locationSync.enqueue(activeEvent.id, location)
+    // Sent straight away; if it can't go out right now (no signal, a stuck
+    // request) it's queued and follows once the connection's back
+    locationSync.send(activeEvent.id, location)
   }, [store, startGeofence, finishGeofence])
 
   useEffect(() => {
