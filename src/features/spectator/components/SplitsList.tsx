@@ -254,8 +254,8 @@ const PlanSummary = ({ plan, splits, finish, bestPossible }: { plan: PacePlan; s
         </p>
         {/* The runner's plan, so a slow start on a negative split doesn't worry anyone */}
         {strategy && (
-          <p style={{ fontFamily: F.ui, fontSize: 12.5, color: C.textSecondary, margin: '5px 0 0', lineHeight: 1.35 }}>
-            <span style={{ color: C.textPrimary, fontWeight: 600 }}>{strategy.label} split</span>
+          <p style={{ ...eyebrow, marginTop: 5 }}>
+            {'Strategy'} <span style={{ color: C.textPrimary, fontWeight: 600, letterSpacing: 'normal' }}>{strategy.label} split</span>
           </p>
         )}
         {bestPossible !== undefined && <BestPossibleLine seconds={bestPossible} />}
