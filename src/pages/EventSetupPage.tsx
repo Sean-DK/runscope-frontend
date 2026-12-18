@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useEventHost } from '../features/events/hooks/useEventHost'
 import { useUnits } from '../shared/hooks/useUnits'
 import { routesApi } from '../features/routes/api'
-import { Route } from '../features/routes/types'
+import { Route, RouteSummary } from '../features/routes/types'
 import { eventsApi } from '../features/events/api'
 import { PACE_STRATEGIES, PaceStrategy } from '../features/events/types'
 import { splitUnitMeters } from '../features/spectator/utils/splits'
@@ -484,7 +484,7 @@ const ConfirmStep = ({
   onBack,
   onResume,
 }: {
-  route:             Route
+  route:             RouteSummary
   eventName:         string | null
   targetTimeSeconds: number | null
   prTimeSeconds:     number | null
@@ -674,7 +674,7 @@ const CourseOption = ({ selected, title, detail, onClick }: {
 )
 
 const MyRoutePicker = ({ routes, selectedId, useMetric, onSelect }: {
-  routes:     Route[] | null
+  routes:     RouteSummary[] | null
   selectedId: string | null
   useMetric:  boolean
   onSelect:   (id: string) => void
@@ -759,7 +759,7 @@ export const EventSetupPage = () => {
   const [groupHost, setGroupHost]               = useState<{ name: string; runnerCount: number } | null>(null)
   // Joining: race the host's course, or one of your own (e.g. a 10K alongside a half)
   const [courseChoice, setCourseChoice]         = useState<'host' | 'own'>('host')
-  const [myRoutes, setMyRoutes]                 = useState<Route[] | null>(null)
+  const [myRoutes, setMyRoutes]                 = useState<RouteSummary[] | null>(null)
   const [ownRouteId, setOwnRouteId]             = useState<string | null>(null)
   // Which event this run is filed under, e.g. Akron Marathon
   const [seriesList, setSeriesList]             = useState<SeriesSummary[] | null>(null)

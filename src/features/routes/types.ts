@@ -21,4 +21,8 @@ export interface Route {
     updatedAt: string
 }
 
+// A route as the routes list sends it: everything but the road geometry,
+// which only comes with a single route (routesApi.getById)
+export type RouteSummary = Omit<Route, 'segments'>
+
 export type RouteBuidlerMode = 'create' | 'edit' | 'view'

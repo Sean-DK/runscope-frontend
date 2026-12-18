@@ -1,5 +1,5 @@
 import { fetchClient } from '../../shared/utils/fetchClient'
-import { Route } from './types'
+import { Route, RouteSummary } from './types'
 
 interface UpsertRoutePayload {
   name: string
@@ -30,8 +30,9 @@ const toPayload = (route: Omit<Route, 'id' | 'createdAt' | 'updatedAt'>): Upsert
 })
 
 export const routesApi = {
-  getAll: async (): Promise<Route[]> => {
-    return fetchClient<Route[]>('/api/routes')
+  // Lists and pickers only: no road geometry, use getById for that
+  getAll: async (): Promise<RouteSummary[]> => {
+    return fetchClient<RouteSummary[]>('/api/routes')
   },
 
   getById: async (id: string): Promise<Route> => {

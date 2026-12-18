@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useRouteStore } from '../store/routeStore'
 import { useUnits } from '../../../shared/hooks/useUnits'
 import { routesApi } from '../api'
-import { Route } from '../types'
+import { RouteSummary } from '../types'
 import { C, F, screenPad, btnVolt } from '../../../shared/ds'
 import { hapticLight } from '../../../shared/utils/haptics'
 
@@ -119,7 +119,7 @@ export const RouteList = ({ query = '' }: { query?: string }) => {
 }
 
 const RouteRow = ({ route, isLast, useMetric, onClick }: {
-  route: Route; isLast: boolean; useMetric: boolean; onClick: () => void
+  route: RouteSummary; isLast: boolean; useMetric: boolean; onClick: () => void
 }) => (
   <div
     onClick={onClick}

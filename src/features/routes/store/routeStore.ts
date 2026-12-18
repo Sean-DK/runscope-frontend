@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { Route, RouteSegment, Waypoint } from '../types'
+import { Route, RouteSegment, RouteSummary, Waypoint } from '../types'
 
 interface RouteState {
-    routes: Route[]
+    routes: RouteSummary[]
     isLoadingRoutes: boolean
 
     draftRoute: Route | null
@@ -12,7 +12,7 @@ interface RouteState {
     isSaving: boolean
     error: string | null
 
-    setRoutes: (routes: Route[]) => void
+    setRoutes: (routes: RouteSummary[]) => void
     setLoadingRoutes: (loading: boolean) => void
 
     initDraft: (route?: Route) => void
